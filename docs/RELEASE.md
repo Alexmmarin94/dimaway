@@ -1,20 +1,25 @@
-## DimAway para Mac con chip de Apple · macOS 14 o posterior
+## DimAway 0.1.3 · Mac con chip de Apple y macOS 14 o posterior
 
-Descarga **DimAway.dmg**. Si utilizas una versión anterior, sal de DimAway. Abre el nuevo instalador, arrastra **DimAway** a **Aplicaciones** y selecciona **Reemplazar**.
+Descarga **DimAway.dmg**, sal de la versión anterior y arrastra **DimAway** a **Aplicaciones**. Acepta **Reemplazar** si lo solicita el Finder.
 
-- En **Ajustes → Prueba remota · 60 s**, inicia una conexión nueva desde Chrome Remote Desktop cuando las pantallas ya estén negras. Haz doble clic o pulsa Espacio para volver. Si no llega el gesto, DimAway retira el negro al minuto. Comprueba el acceso con el Mac a mano antes de dejarlo sin supervisión.
-- **Brillo mínimo + negro (auto)** prueba hasta siete formas de leer el brillo y recuerda durante la ejecución la que funcionó en cada monitor. La detección es automática y no requiere tocar el cableado. Se conserva la prueba local de 10 segundos.
-- DimAway mantiene la señal activa y pide a macOS que evite el reposo por inactividad del sistema y las pantallas. No apaga monitores ni modifica la política de bloqueo. La conexión remota depende del equipo y de la red.
-- Tras la prueba, una secuencia como **Brillo 65% → 0% → 65%** indica los niveles confirmados antes, durante y después. **Solo imagen** indica que DimAway oscurece la imagen sin cambiar el brillo físico. Algunos monitores, adaptadores y KVM impiden controlar el brillo. El valor cero puede dejar algo de luz en el panel.
+### Dos modos en la ventana principal
 
-Esta versión de prueba tiene firma local y aún no está notarizada por Apple. Si macOS impide la apertura y confías en la descarga, pulsa **Listo** y busca **Abrir igualmente** en **Ajustes del Sistema → Privacidad y seguridad**. [Guía de Apple](https://support.apple.com/es-es/102445).
+- **Acceso remoto** se selecciona al abrir la app. Conserva la señal de vídeo e intenta reducir el brillo de cada pantalla. Para volver, pulsa Espacio o haz doble clic.
+- **Ahorro máximo** pide a macOS el reposo de todas las pantallas mientras mantiene el Mac despierto. Funciona independientemente del control de brillo. Primero ofrece una prueba de 20 segundos con solicitud de reactivación automática. Cuando macOS confirma el ciclo, puedes iniciar el reposo hasta pulsar una tecla o mover el ratón.
 
-El Mac sigue trabajando y DimAway no bloquea la sesión. Durante el descanso recoge los clics y reserva Espacio. Esto puede afectar a las automatizaciones gráficas. [Guía de uso](https://github.com/Alexmmarin94/dimaway/blob/main/docs/ES.md).
+**Prueba Ahorro máximo solo si tienes acceso físico al Mac.** Chrome Remote Desktop puede dejar de conectar y macOS puede pedir la contraseña. Una confirmación del sistema no mide el consumo ni garantiza que cada monitor esté apagado.
+
+### Si falla el envío DDC/CI
+
+En **Acceso remoto → Ajustes**, selecciona **HDMI alternativo (experimental)** únicamente en el monitor afectado. La app consulta otra dirección de control en la misma conexión. Exige dos lecturas coincidentes antes de intentar modificar el brillo. Si aparece un porcentaje, usa **Probar → Prueba rápida · 10 s**. Si persiste el error, el modo remoto solo oscurece la imagen de esa pantalla.
+
+El menú **Probar** reúne las pruebas de 10 y 60 segundos. [Guía de uso](https://github.com/Alexmmarin94/dimaway/blob/main/docs/ES.md).
+
+Esta versión tiene firma local y aún no está notarizada. Si macOS la bloquea y confías en la descarga, busca **Abrir igualmente** en **Ajustes del Sistema → Privacidad y seguridad** tras intentar abrirla. [Guía de Apple](https://support.apple.com/es-es/102445).
 
 ## English
 
-For Apple Silicon Macs with macOS 14 or newer. Quit DimAway before updating. Open **DimAway.dmg** and drag DimAway into **Applications**. Try **Settings → Remote test · 60 sec** with your Mac nearby. Start a new Chrome Remote Desktop connection after the screens go dark. Press **Space** or **double-click** to return. The blackout ends automatically after one minute. Verify that you can reconnect and see the desktop before unattended use. The 10-second local test is still available.
+Quit DimAway, open **DimAway.dmg** and replace the copy in **Applications**. Requires Apple Silicon and macOS 14 or newer. This preview is ad hoc signed and not notarized.
 
-**Minimum brightness + black (auto)** tries up to seven read profiles per display before falling back to visual dimming. DimAway keeps video active and requests idle sleep prevention for the system and displays. Saved choices are preserved. **Image only** means hardware brightness was left alone. Some monitors, adapters and KVMs block DDC/CI.
-
-This preview is ad hoc signed and not notarized. macOS may block the first launch. DimAway intercepts clicks and Space during blackout and does not lock the session.
+- **Remote access** keeps video active. For a display showing **DDC/CI send failed**, try **Settings → Alternate HDMI (experimental)** on that display only. Look for a brightness percentage and use **Test → Quick test · 10 sec**. Press Space or double-click to return.
+- **Max savings** requests macOS display sleep for all screens and prevents idle system sleep. Test locally for 20 seconds first. After a confirmed cycle, select **Sleep displays** to sleep until keyboard or mouse activity. **Remote access may fail and macOS may lock.** Stay near your Mac when using this mode.

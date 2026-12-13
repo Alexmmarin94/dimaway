@@ -1,12 +1,15 @@
 # DimAway
 
-**One click to darken. Press Space or double-click to restore. Your Mac keeps working.**
+**Darken displays for remote access or put them to sleep while your Mac keeps working.**
 
 [Guía de uso en español](docs/ES.md) · [Technical notes and research](docs/RESEARCH.md)
 
-DimAway is a native macOS prototype for leaving background work running while your displays are dark. It uses temporary idle-sleep assertions, checks each display separately and never requests standby, changes inputs or rearranges displays. Everything runs locally.
+DimAway is a native macOS prototype for leaving background work running while your displays are dark. Everything runs locally.
 
-**Status** — Hardware validation is pending. Start with someone at the Mac. A dark screen is not a security lock. Apart from Space, keyboard events can still reach applications. DimAway intercepts clicks during blackout, which may affect mouse-driven agents. System security policies, manual sleep, a closed laptop lid or a remote client intercepting clicks can still interrupt access.
+- **Remote access** is selected on launch. It keeps video active and checks each display separately. Press Space or double-click to return.
+- **Max savings** requests display sleep across all displays while holding an idle system sleep assertion. It bypasses monitor brightness controls. Use the 20-second test with the Mac within reach. Once macOS reports both sleep and wake, the next run lasts until wake. A key or mouse movement can wake displays. **Chrome Remote Desktop may lose access and macOS may lock.**
+
+**Status** — Hardware validation is pending. Start with someone at the Mac. A dark screen is not a security lock. In Remote access mode, apart from Space, keyboard events can still reach applications. DimAway intercepts clicks during blackout, which may affect mouse-driven agents. System security policies, manual sleep, a closed laptop lid or a remote client intercepting clicks can still interrupt access.
 
 ## Install on Apple Silicon
 
@@ -22,16 +25,19 @@ bash scripts/build.sh --open
 
 This creates a locally signed `.build/DimAway.app`. Copy it to Applications if desired. The prototype is not notarized. There are no additional package or service dependencies. The interface follows the system language (Spanish or English).
 
+## Test Remote access
+
 1. Check the detected displays. The initial scan reads brightness without changing it. Enable DDC/CI in your monitor's own menu if supported. Keep your KVM on this computer.
 2. Select **Test for 10 seconds**. Let the timer restore the desktop, then check the results on each row. Hardware restoration can take a little longer. Confirm the original brightness in the monitor menu.
 3. Repeat and **press Space** or **double-click anywhere on either display** during the blackout. This enables **Darken displays** for the current setup. DimAway remembers a successful trial on relaunch when displays are uniquely identified and their settings match. To repeat a trial, open Settings.
-4. With the Mac nearby, select **Settings → Remote test · 60 sec**. Connect via Chrome Remote Desktop **after** the screens darken. Press Space or double-click inside the remote session, even if it is black. Confirm that you can see and control the desktop before the minute expires. The timer restores the picture if input fails. DimAway cannot distinguish local and remote input. Do not rely on unattended access until you have tested a fresh connection.
+4. With the Mac nearby, select **Settings → Test → Remote test · 60 sec**. Connect via Chrome Remote Desktop **after** the screens darken. Press Space or double-click inside the remote session, even if it is black. Confirm that you can see and control the desktop before the minute expires. The timer restores the picture if input fails. DimAway cannot distinguish local and remote input. Do not rely on unattended access until you have tested a fresh connection.
 
 ## Choose a method for each display
 
 | Mode | Output | Hardware brightness |
 | --- | --- | --- |
 | Minimum brightness + black (auto, default) | Zero RGB transfer tables with an overlay fallback | Tries native brightness on Apple panels, then DDC/CI on eligible external Apple Silicon routes. Requires a valid initial reading. |
+| Alternate HDMI (experimental) | Same as automatic | Tries the alternate DDC address on the same display service. Requires two matching readings. Use only on a display with a failed send. |
 | Image only | Zero transfer tables, otherwise overlay | Unchanged |
 | Black overlay | Black, nonactivating window across Spaces | Unchanged |
 
