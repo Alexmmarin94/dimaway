@@ -71,19 +71,19 @@ final class MacDesktop: Desktop {
     // resolve the current bus again before touching any display.
     private var profiles: [String: DDCProfile] = [:]
 
-    private func hardware(_ display: Display, target: Brightness? = nil) async -> BrightnessProbe {
+    private func hardware(_ display: Display, alternate: Bool, target: Brightness? = nil) async -> BrightnessProbe {
         guard let key = display.key else { return .noRoute }
-        let result = await Hardware.run(display, target: target, preferred: profiles[key])
+        let result = await Hardware.run(display, target: target, preferred: profiles[key], alternate: alternate)
         if let profile = result.profile { profiles[key] = profile }
         return result.probe
     }
 
-    func readBrightness(_ display: Display) async -> BrightnessProbe {
-        await hardware(display)
+    func readBrightness(_ display: Display, alternate: Bool) async -> BrightnessProbe {
+        await hardware(display, alternate: alternate)
     }
 
-    func setBrightness(_ value: Brightness, on display: Display) async -> Brightness? {
-        (await hardware(display, target: value)).value
+    func setBrightness(_ value: Brightness, on display: Display, alternate: Bool) async -> Brightness? {
+        (await hardware(display, alternate: alternate, target: value)).value
     }
 
     func readGamma(_ display: Display) -> Gamma? {

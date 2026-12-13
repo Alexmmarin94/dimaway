@@ -21,6 +21,7 @@ private extension Mode {
     var label: String {
         switch self {
         case .automatic: return tr("Brillo mínimo + negro (auto)", "Minimum brightness + black (auto)")
+        case .hdmi: return tr("HDMI alternativo (experimental)", "Alternate HDMI (experimental)")
         case .visual: return tr("Solo imagen", "Image only")
         case .overlay: return tr("Capa negra", "Black overlay")
         }
@@ -104,11 +105,16 @@ struct MainView: View {
     var body: some View {
         VStack(spacing: 20) {
             header
-            if !reports.isEmpty { displayList }
+            if !restore { modeSelector }
+            if !model.maxSavings && !reports.isEmpty { displayList }
             if let error = model.session.problem {
                 Text(error.message).foregroundStyle(.orange).multilineTextAlignment(.center)
             }
-            if model.settings {
+            if restore {
+                actions
+            } else if model.maxSavings {
+                savings
+            } else if model.settings {
                 settings
             } else {
                 actions
@@ -120,13 +126,107 @@ struct MainView: View {
         .background(RadialGradient(colors: [Color.indigo.opacity(0.44), .clear],
                                    center: UnitPoint(x: 0.5, y: 0.1), startRadius: 4, endRadius: 215))
         .overlay(alignment: .topTrailing) {
-            Button { model.settings.toggle() } label: {
+            Button { model.settings.toggle(); model.maxSavings = false } label: {
                 Image(systemName: model.settings ? "xmark.circle.fill" : "gearshape")
                     .font(.title3).foregroundStyle(muted).padding(13)
             }
             .buttonStyle(.plain)
             .accessibilityLabel(model.settings ? tr("Cerrar ajustes", "Close settings") : tr("Ajustes", "Settings"))
-            .disabled(state != .idle)
+            .disabled(state != .idle || model.displaySleep.busy)
+        }
+    }
+
+    private var modeSelector: some View {
+        HStack(spacing: 4) {
+            modeButton(false, "desktopcomputer", tr("Acceso remoto", "Remote access"))
+            modeButton(true, "leaf.fill", tr("Ahorro máximo", "Max savings"))
+        }
+        .padding(4)
+        .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 13))
+        .disabled(state != .idle || model.displaySleep.busy)
+    }
+
+    private func modeButton(_ savings: Bool, _ icon: String, _ name: String) -> some View {
+        let selected = savings == model.maxSavings
+        return Button {
+            model.maxSavings = savings
+        } label: {
+            Label(name, systemImage: icon)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(selected ? .white : muted)
+                .frame(maxWidth: .infinity, minHeight: 34)
+                .background(selected ? accent.opacity(0.21) : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 10))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+
+    private var savings: some View {
+        let sleep = model.displaySleep
+        let label = sleep.busy ? tr("Reactivar pantallas", "Wake displays")
+            : sleep.tested ? tr("Poner pantallas en reposo", "Sleep displays")
+            : tr("Probar reposo · 20 s", "Test display sleep · 20 sec")
+        return VStack(spacing: 17) {
+            VStack(alignment: .leading, spacing: 13) {
+                HStack(spacing: 12) {
+                    Image(systemName: "display").foregroundStyle(accent).font(.title2)
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(tr("Reposo de todas las pantallas", "Sleep all displays"))
+                            .font(.system(size: 14, weight: .semibold))
+                        Text(tr("El Mac sigue trabajando. No requiere DDC/CI.",
+                                "The Mac keeps working. No DDC/CI needed."))
+                            .foregroundStyle(muted)
+                    }
+                }
+                Divider()
+                Label(tr("Solo con el Mac a mano", "Stay near your Mac"), systemImage: "exclamationmark.triangle")
+                    .fontWeight(.semibold).foregroundStyle(Color.orange)
+                Text(tr("Chrome Remote Desktop puede perder el acceso y macOS puede pedir la contraseña. Si vas a conectarte a distancia, usa Acceso remoto.",
+                        "Chrome Remote Desktop may lose access and macOS may require your password. Choose Remote access if you’ll connect from elsewhere."))
+                    .foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+            }
+            .font(.system(size: 13))
+            .padding(16).frame(maxWidth: .infinity, alignment: .leading)
+            .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 15))
+            .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.08)))
+
+            Button {
+                if sleep.busy { model.wake() }
+                else { model.sleepDisplays(trial: !sleep.tested) }
+            } label: {
+                Label(label, systemImage: sleep.busy ? "sun.max.fill" : sleep.tested ? "leaf.fill" : "timer")
+            }
+            .buttonStyle(PrimaryButton())
+            .disabled(!sleep.busy && (state != .idle || model.session.problem != nil))
+            Text(sleepMessage).font(.system(size: 13)).foregroundStyle(accent)
+                .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+        }
+    }
+
+    private var sleepMessage: String {
+        let sleep = model.displaySleep
+        switch sleep.phase {
+        case .requesting: return tr("Esperando a macOS…", "Waiting for macOS…")
+        case .sleeping: return tr("Pulsa una tecla o mueve el ratón.", "Press a key or move the mouse.")
+        case .waking: return tr("Reactivando las pantallas…", "Waking displays…")
+        case .idle: break
+        }
+        switch sleep.outcome {
+        case .tested:
+            return tr("macOS confirmó el reposo y la vuelta. La próxima vez, pulsa una tecla o mueve el ratón para volver.",
+                      "macOS reported sleep and wake. Next time, press a key or move the mouse to return.")
+        case .refused, .unconfirmed:
+            return tr("macOS no confirmó el reposo. Cierra las apps que mantienen la pantalla encendida y vuelve a probar.",
+                      "No sleep confirmation. Close apps keeping the displays awake and try again.")
+        case .holdFailed: return Problem.protection.message
+        case .wakeUnconfirmed:
+            return tr("No se pudo confirmar la vuelta. Usa el teclado del Mac.", "Wake not confirmed. Use the Mac’s keyboard.")
+        case .interrupted: return tr("Prueba interrumpida. Vuelve a probar.", "Interrupted. Please test again.")
+        case .finished, nil:
+            return tr("DimAway pedirá que se reactiven a los 20 segundos. También puedes pulsar una tecla o mover el ratón.",
+                      "DimAway requests wake after 20 seconds. You can also press a key or move the mouse.")
         }
     }
 
@@ -148,7 +248,7 @@ struct MainView: View {
             }
             Text(model.settings ? tr("Ajustes", "Settings") : "DimAway")
                 .font(.system(size: 27, weight: .semibold, design: .rounded))
-            Text(title).font(.system(size: 14)).foregroundStyle(muted)
+            Text(model.maxSavings ? tr("Modo local · Experimental", "Local mode · Experimental") : title).font(.system(size: 14)).foregroundStyle(muted)
         }
     }
 
@@ -187,25 +287,19 @@ struct MainView: View {
 
     private var settings: some View {
         VStack(spacing: 17) {
-            Text(tr("El modo automático intenta el brillo mínimo sin apagar la señal. Si falla la lectura, solo oscurece la imagen.",
-                    "Auto tries minimum brightness while keeping video active. If the read fails, only the picture darkens."))
+            Text(tr("Si falla el envío DDC/CI, prueba HDMI alternativo solo en ese monitor. La señal de vídeo sigue activa.",
+                    "If DDC/CI send fails, try Alternate HDMI on that display only. Video stays active."))
                 .font(.system(size: 13)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
                 Button(tr("Detectar de nuevo", "Scan again")) { model.inspect() }
                 Spacer()
-                Button(tr("Probar 10 segundos", "Test for 10 seconds")) { model.activate(.quickTest) }
-                    .disabled(reports.isEmpty)
-            }
-            VStack(alignment: .leading, spacing: 7) {
-                Button { model.activate(.remoteTest) } label: {
-                    Label(tr("Prueba remota · 60 s", "Remote test · 60 sec"), systemImage: "desktopcomputer")
-                        .frame(maxWidth: .infinity)
-                }
-                .disabled(reports.isEmpty)
-                Text(tr("Con el Mac a mano, inicia la prueba y conéctate desde Chrome Remote Desktop. Haz doble clic o pulsa Espacio. La imagen vuelve sola al minuto.",
-                        "Stay near your Mac. Start the test, then connect via Chrome Remote Desktop. Double-click or press Space. The picture returns after a minute."))
-                    .font(.system(size: 12)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+                Menu {
+                    Button(tr("Prueba rápida · 10 s", "Quick test · 10 sec")) { model.activate(.quickTest) }
+                    Button(tr("Prueba remota · 60 s", "Remote test · 60 sec")) { model.activate(.remoteTest) }
+                } label: {
+                    Label(tr("Probar", "Test"), systemImage: "timer")
+                }.fixedSize().disabled(reports.isEmpty)
             }
             Button(tr("Listo", "Done")) { model.settings = false }
                 .buttonStyle(PrimaryButton())

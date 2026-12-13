@@ -19,17 +19,21 @@ private final class FakeDesktop: Desktop {
     var ignoreGamma = false
     var rejectRestore = false
     var ignoreMinimum = false
+    var alternateReads = [UInt32]()
+    var alternateWrites = [UInt32]()
     var reads = [UInt32]()
     var writes: [Brightness] = []
     var onWrite: (() async -> Void)?
     var onGamma: (() -> Void)?
 
     var missing: BrightnessProbe = .noReply
-    func readBrightness(_ display: Display) async -> BrightnessProbe {
+    func readBrightness(_ display: Display, alternate: Bool) async -> BrightnessProbe {
+        if alternate { alternateReads.append(display.id) }
         reads.append(display.id)
         return brightness[display.key!].map(BrightnessProbe.measured) ?? missing
     }
-    func setBrightness(_ value: Brightness, on display: Display) async -> Brightness? {
+    func setBrightness(_ value: Brightness, on display: Display, alternate: Bool) async -> Brightness? {
+        if alternate { alternateWrites.append(display.id) }
         writes.append(value)
         let isMinimum = value.matches(value.minimum)
         if !(isMinimum ? ignoreMinimum : rejectRestore) { brightness[display.key!] = value }
@@ -283,6 +287,35 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(mac.gamma["wide"], table)
         XCTAssertFalse(mac.protected)
         XCTAssertTrue(mac.overlays.isEmpty)
+    }
+
+    @MainActor func testAlternateHDMIIsPerMonitorAndSurvivesInterruptedRestore() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.inspect(modes: ["wide": .hdmi])
+        XCTAssertEqual(mac.alternateReads, [1])
+        XCTAssertTrue(mac.writes.isEmpty)
+        await session.start(modes: ["wide": .hdmi], length: .unlimited)
+        XCTAssertEqual(mac.alternateReads, [1, 1])
+        XCTAssertEqual(mac.alternateWrites, [1])
+        let recovered = Session(desktop: mac, file: file)
+        await recovered.restore()
+        XCTAssertEqual(mac.alternateWrites, [1, 1])
+        XCTAssertEqual(mac.brightness["wide"], original)
+        XCTAssertEqual(recovered.phase, .idle)
+    }
+
+    @MainActor func testFailedAlternateSendNeverWritesBlindly() async {
+        let mac = FakeDesktop()
+        mac.brightness["wide"] = nil
+        mac.missing = .sendFailed
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: ["wide": .hdmi], length: .quickTest)
+        XCTAssertEqual(session.reports.first?.probe, .sendFailed)
+        XCTAssertEqual(mac.panels.count, 2)
+        await session.restore()
+        XCTAssertTrue(mac.alternateWrites.isEmpty)
+        XCTAssertEqual(mac.writes, [.native(0), .native(0.7)])
     }
 
     @MainActor func testRemoteTrialUsesSameProtectionAndRestoresWithoutDDC() async {

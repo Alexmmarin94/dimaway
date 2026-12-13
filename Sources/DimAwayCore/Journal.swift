@@ -3,6 +3,7 @@ import Foundation
 struct Backup: Codable {
     var gamma: Gamma?
     var brightness: Brightness?
+    var alternate: Bool? // Preserve the selected transport for interrupted restores.
 
     var empty: Bool { gamma == nil && brightness == nil }
     var valid: Bool {

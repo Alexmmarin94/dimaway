@@ -153,7 +153,7 @@ static io_service_t copyEDIDProxy(uint32_t display, CreateService create, Transf
 }
 #endif
 
-DABus *DAOpenBus(uint32_t display) {
+DABus *DAOpenBus(uint32_t display, bool alternate) {
 #if defined(__arm64__)
     if (CGDisplayIsBuiltin(display)) return NULL;
     CreateService create = dlsym(RTLD_DEFAULT, "IOAVServiceCreateWithService");
@@ -163,7 +163,10 @@ DABus *DAOpenBus(uint32_t display) {
     io_service_t proxy = copyProxy(display);
     if (!proxy) proxy = copyEDIDProxy(display, create, receive);
     if (!proxy) return NULL;
+    // Only switch between the two known IOAVService DDC transport encodings
+    // on this same display service. Never probe arbitrary devices or ports.
     uint32_t address = chipAddress(proxy);
+    if (alternate) address = address == 0x37 ? 0xB7 : 0x37;
     CFTypeRef service = create(NULL, proxy);
     IOObjectRelease(proxy);
     if (!service) return NULL;
@@ -182,7 +185,7 @@ void DACloseBus(DABus *bus) {
 }
 
 // Permit only Get/Set VCP 0x10. In particular, never request monitor power
-// changes, standby, source switching or a different service address.
+// changes, standby, source switching or another display service.
 bool DASendLuminance(DABus *bus, const uint8_t *packet, uint32_t length) {
     if (!bus || !packet || (length != 4 && length != 6) ||
         packet[0] != (length == 4 ? 0x82 : 0x84) ||

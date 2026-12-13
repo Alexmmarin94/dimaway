@@ -16,6 +16,7 @@ struct Hardware: Codable {
     let target: Brightness?
 
     let preferred: DDCProfile?
+    let alternate: Bool
 
     struct Result: Codable {
         let probe: BrightnessProbe
@@ -27,9 +28,9 @@ struct Hardware: Codable {
         }
     }
 
-    static func run(_ display: Display, target: Brightness?, preferred: DDCProfile?) async -> Result {
+    static func run(_ display: Display, target: Brightness?, preferred: DDCProfile?, alternate: Bool) async -> Result {
         guard let key = display.key, let executable = Bundle.main.executableURL else { return Result(.noRoute) }
-        let job = Hardware(id: display.id, key: key, target: target, preferred: preferred)
+        let job = Hardware(id: display.id, key: key, target: target, preferred: preferred, alternate: alternate)
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 continuation.resume(returning: job.runWorker(executable))
@@ -104,9 +105,18 @@ struct Hardware: Codable {
             return .measured(actual)
         }
 
-        guard let bus = DAOpenBus(id) else { return .noRoute }
+        guard let bus = DAOpenBus(id, alternate) else { return .noRoute }
         defer { DACloseBus(bus) }
         let before = readDDC(bus, reader: &reader)
+        // An explicit alternate HDMI route needs two matching measurements
+        // before it is trusted. No speculative brightness writes.
+        if alternate, before.value != nil {
+            usleep(50000)
+            let confirmation = readDDC(bus, reader: &reader)
+            guard confirmation == before else {
+                return confirmation.value == nil ? confirmation : .invalidReply
+            }
+        }
         guard case .ddc(let value, let maximum) = target else { return before }
         guard case .ddc(let current, let limit) = before.value else { return before }
         guard maximum == limit else { return .invalidReply }

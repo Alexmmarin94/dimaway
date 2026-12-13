@@ -3,9 +3,9 @@ import Foundation
 @MainActor
 public protocol Desktop: AnyObject {
     var displays: [Display] { get }
-    func readBrightness(_ display: Display) async -> BrightnessProbe
+    func readBrightness(_ display: Display, alternate: Bool) async -> BrightnessProbe
     /// Return the actual reading after writing. A successful send is insufficient.
-    func setBrightness(_ value: Brightness, on display: Display) async -> Brightness?
+    func setBrightness(_ value: Brightness, on display: Display, alternate: Bool) async -> Brightness?
     func readGamma(_ display: Display) -> Gamma?
     func setGamma(_ table: Gamma, on display: Display) -> Bool
     func installPanel(_ display: Display, black: Bool) -> Bool
@@ -25,7 +25,10 @@ public enum SessionLength {
     }
 }
 
-public enum Mode: String, Codable, CaseIterable { case automatic, visual, overlay }
+public enum Mode: String, Codable, CaseIterable {
+    case automatic, hdmi, visual, overlay
+    var controlsBrightness: Bool { self == .automatic || self == .hdmi }
+}
 public enum Visual { case gamma, overlay }
 public enum Phase { case idle, inspecting, starting, active, restoring, pending }
 public enum Problem { case storage, noDisplays, protection, coverage, recovery, changed }
@@ -92,8 +95,9 @@ public final class Session {
         for screen in screens {
             var report = Report(display: screen)
             if let key = uniqueKey(screen, among: screens) {
-                if modes[key, default: .automatic] == .automatic {
-                    report.probe = await desktop.readBrightness(screen)
+                let mode = modes[key] ?? .automatic
+                if mode.controlsBrightness {
+                    report.probe = await desktop.readBrightness(screen, alternate: mode == .hdmi)
                 }
             } else {
                 report.probe = .noRoute
@@ -120,14 +124,17 @@ public final class Session {
             }
             var item = Backup()
             let mode = modes[key] ?? .automatic
-            if mode == .automatic {
-                let probe = await desktop.readBrightness(screen)
+            if mode.controlsBrightness {
+                let probe = await desktop.readBrightness(screen, alternate: mode == .hdmi)
                 reports[i].probe = probe
                 if let value = probe.value {
                     if value.matches(value.minimum) {
                         reports[i].minimumVerified = true
                         reports[i].dimmed = value
-                    } else { item.brightness = value }
+                    } else {
+                        item.brightness = value
+                        if mode == .hdmi { item.alternate = true }
+                    }
                 }
             }
             if cancelled { phase = .idle; return }
@@ -173,7 +180,7 @@ public final class Session {
         for (i, screen) in screens.enumerated() {
             guard !cancelled else { break }
             guard let key = screen.key, let original = backups[key]?.brightness else { continue }
-            let actual = await desktop.setBrightness(original.minimum, on: screen)
+            let actual = await desktop.setBrightness(original.minimum, on: screen, alternate: backups[key]?.alternate == true)
             reports[i].dimmed = actual
             reports[i].minimumVerified = original.minimum.matches(actual)
         }
@@ -229,7 +236,7 @@ public final class Session {
         for screen in screens {
             guard let key = uniqueKey(screen, among: screens),
                   let value = backups[key]?.brightness else { continue }
-            let success = value.matches(await desktop.setBrightness(value, on: screen))
+            let success = value.matches(await desktop.setBrightness(value, on: screen, alternate: backups[key]?.alternate == true))
             if success { backups[key]?.brightness = nil }
             if let index = reports.firstIndex(where: { $0.display.key == key }) {
                 reports[index].brightnessRestored = success

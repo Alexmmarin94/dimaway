@@ -5,6 +5,9 @@ import DimAwayCore
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableObject {
     private let desktop = MacDesktop()
+    let displaySleep = DisplaySleep(power: MacDisplayPower())
+    @Published var maxSavings = false
+    private var sleepScreens: [Display] = []
     private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("DimAway", isDirectory: true)
     private var window: NSWindow!
@@ -88,6 +91,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         window.delegate = self
         window.center()
         show()
+        displaySleep.changed = { [weak self] in self?.objectWillChange.send() }
+        let workspace = NSWorkspace.shared.notificationCenter
+        workspace.addObserver(self, selector: #selector(displaysSlept),
+            name: NSWorkspace.screensDidSleepNotification, object: nil)
+        workspace.addObserver(self, selector: #selector(displaysWoke),
+            name: NSWorkspace.screensDidWakeNotification, object: nil)
         desktop.onWake = { [weak self] in self?.wake(manual: true) }
         session.changed = { [weak self] in self?.sessionChanged() }
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(remoteRestore),
@@ -117,13 +126,35 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         NSApp.activate(ignoringOtherApps: true)
     }
 
+    @objc private func displaysSlept(_ notification: Notification) {
+        displaySleep.didSleep()
+    }
+
+    @objc private func displaysWoke(_ notification: Notification) {
+        displaySleep.didWake()
+    }
+
+    func sleepDisplays(trial: Bool) {
+        guard maxSavings, !running, !displaySleep.busy, session.phase == .idle else { return }
+        let screens = desktop.displays
+        guard !screens.isEmpty, screens == session.reports.map(\.display) else {
+            displaySleep.reset()
+            inspect()
+            return
+        }
+        sleepScreens = screens
+        settings = false
+        displaySleep.start(trial: trial)
+    }
+
     func inspect() {
+        guard !displaySleep.busy else { return }
         resetTrial()
         Task { await session.inspect(modes: modes) }
     }
 
     func activate(_ length: SessionLength) {
-        guard session.phase == .idle, !running, length.limit != nil || unlocked else { return }
+        guard !maxSavings, !displaySleep.busy, session.phase == .idle, !running, length.limit != nil || unlocked else { return }
         guard desktop.displays == session.reports.map(\.display) else { inspect(); return }
         self.length = length
         remoteGestureReceived = nil
@@ -137,6 +168,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
     }
 
     func wake(manual: Bool = false) {
+        if displaySleep.busy { displaySleep.cancel(); return }
         if manual, running, session.phase == .active || session.phase == .starting,
            session.reports.contains(where: { $0.visual != nil }) { wokeManually = true }
         Task { await session.restore() }
@@ -148,7 +180,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {
         guard window != nil else { return false }
-        if running || session.phase == .pending { wake() }
+        if running || displaySleep.busy || session.phase == .pending { wake() }
         else { show() }
         return false
     }
@@ -158,6 +190,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
     }
 
     @objc private func screensChanged(_ notification: Notification) {
+        if displaySleep.busy {
+            // Display sleep itself may post a screen parameters notification.
+            guard desktop.displays != sleepScreens else { return }
+            displaySleep.cancel()
+        }
+        if desktop.displays != sleepScreens { displaySleep.reset() }
         // A KVM switch can remove displays or recycle their display IDs. End
         // the session instead of applying old settings to a new topology.
         resetTrial()
@@ -207,6 +245,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool { true }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        if displaySleep.busy { displaySleep.cancel() }
         guard running || session.phase == .restoring else { return .terminateNow }
         quitting = true
         wake()
