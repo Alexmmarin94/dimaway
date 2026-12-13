@@ -1,12 +1,12 @@
 # DimAway
 
-**One click to darken. Double-click to restore. Your Mac keeps working.**
+**One click to darken. Press Space or double-click to restore. Your Mac keeps working.**
 
 [Guía de uso en español](docs/ES.md) · [Technical notes and research](docs/RESEARCH.md)
 
 DimAway is a native macOS prototype for leaving background work running while your displays are dark. It uses temporary idle-sleep assertions, checks each display separately and never requests standby, changes inputs or rearranges displays. Everything runs locally.
 
-**Status** — Hardware validation is pending. Start with someone at the Mac. A dark screen is not a security lock. Keyboard events still reach applications. DimAway intercepts clicks during blackout, which may affect mouse-driven agents. System security policies, manual sleep, a closed laptop lid or a remote client intercepting clicks can still interrupt access.
+**Status** — Hardware validation is pending. Start with someone at the Mac. A dark screen is not a security lock. Apart from Space, keyboard events can still reach applications. DimAway intercepts clicks during blackout, which may affect mouse-driven agents. System security policies, manual sleep, a closed laptop lid or a remote client intercepting clicks can still interrupt access.
 
 ## Install on Apple Silicon
 
@@ -24,16 +24,18 @@ This creates a locally signed `.build/DimAway.app`. Copy it to Applications if d
 
 1. Check the detected displays. The initial scan reads brightness without changing it. Enable DDC/CI in your monitor's own menu if supported. Keep your KVM on this computer.
 2. Select **Test for 10 seconds**. Let the timer restore the desktop, then check the results on each row. Hardware restoration can take a little longer. Confirm the original brightness in the monitor menu.
-3. Repeat and **double-click anywhere on either display** during the blackout. This enables **Darken displays** for the current setup. DimAway remembers a successful trial on relaunch when displays are uniquely identified and their settings match. To repeat a trial, open Settings.
-4. Before going unattended, repeat the timed test from an already connected remote desktop with local help available. Verify the double click reaches the Mac. A black overlay can also cover the remote image.
+3. Repeat and **press Space** or **double-click anywhere on either display** during the blackout. This enables **Darken displays** for the current setup. DimAway remembers a successful trial on relaunch when displays are uniquely identified and their settings match. To repeat a trial, open Settings.
+4. Before going unattended, repeat the timed test from an already connected remote desktop with local help available. Verify your chosen action reaches the Mac. A black overlay can also cover the remote image.
 
 ## Choose a method for each display
 
 | Mode | Output | Hardware brightness |
 | --- | --- | --- |
-| Automatic | Zero RGB transfer tables with an overlay fallback | Tries native brightness on Apple panels, then DDC/CI on eligible external Apple Silicon routes. Requires a valid initial reading. |
+| Minimum brightness + black (auto, default) | Zero RGB transfer tables with an overlay fallback | Tries native brightness on Apple panels, then DDC/CI on eligible external Apple Silicon routes. Requires a valid initial reading. |
 | Image only | Zero transfer tables, otherwise overlay | Unchanged |
 | Black overlay | Black, nonactivating window across Spaces | Unchanged |
+
+A result like **Brightness 65% → 0% → 65%** shows the confirmed initial, minimum and restored levels. **Image only** leaves hardware brightness alone. Check DDC/CI in the monitor menu if available and try a direct cable to isolate a KVM or adapter.
 
 DDC/CI is experimental and uses private macOS APIs. Intel Macs can use visual methods and eligible native Apple brightness. HDMI bridges and KVMs may forward video while blocking or emulating DDC. A zero value can still leave an LCD backlight glowing. DimAway cannot measure emitted light or power. Mirrored displays are treated as the logical screens provided by macOS.
 

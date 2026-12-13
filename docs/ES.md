@@ -1,23 +1,34 @@
 # DimAway en tu Mac
 
-Esta versión experimental permite comparar métodos de oscurecimiento en cada pantalla. No necesita cuentas, conexión a Internet ni instalar m1ddc. No cambia la contraseña, la política de bloqueo o los ajustes permanentes de energía. **El teclado sigue activo aunque veas la pantalla negra.**
+Esta versión experimental permite comparar métodos de oscurecimiento en cada pantalla. No necesita cuentas, conexión a Internet ni instalar m1ddc. No cambia la contraseña, la política de bloqueo o los ajustes permanentes de energía. **Durante el descanso, DimAway reserva Espacio para volver. El resto del teclado puede seguir enviando pulsaciones a otras aplicaciones.**
 
 ## Instalación en Mac con chip de Apple y macOS 14 o posterior
 
-Abre **DimAway.dmg**, arrastra **DimAway** a **Aplicaciones** y abre la app desde ahí. La versión de prueba tiene firma local y aún no está notarizada por Apple. macOS puede impedir la primera apertura. Si confías en el origen de la descarga, consulta la [guía de Apple](https://support.apple.com/es-es/102445).
+Si vas a actualizar, sal de DimAway y acepta reemplazar la versión anterior al copiar la nueva. Abre **DimAway.dmg**, arrastra **DimAway** a **Aplicaciones** y abre la app desde ahí. La versión de prueba tiene firma local y aún no está notarizada por Apple. macOS puede impedir la primera apertura. Si confías en el origen de la descarga, cierra el aviso con **Listo** y busca **Abrir igualmente** en **Ajustes del Sistema → Privacidad y seguridad** tras intentar abrirla. macOS controla ese aviso. Consulta la [guía de Apple](https://support.apple.com/es-es/102445).
 
 ## Uso diario
 
-Abre DimAway. La aplicación detecta las pantallas y elige un método para cada una. Puedes dejar ambas en **Automático**. Tras la primera prueba, pulsa **Activar descanso**. Para recuperar la imagen haz **doble clic en cualquier pantalla**.
+Abre DimAway. La aplicación detecta las pantallas y elige un método para cada una. Por defecto intenta reducir el brillo al mínimo en cada monitor identificado. El ajuste se llama **Brillo mínimo + negro (auto)**. La app respeta los cambios que hayas guardado. Tras la primera prueba, pulsa **Activar descanso**. Para recuperar la imagen pulsa y suelta **Espacio** o haz **doble clic en cualquier pantalla**. Basta con una de las dos acciones.
 
 ## Primera prueba
 
 Hazla delante del Mac. Apunta el brillo de cada pantalla en su menú físico y evita cambiar de entrada durante la prueba. Si usas un KVM, mantén seleccionado el Mac.
 
-1. Abre DimAway. La primera detección consulta el brillo. Un valor como **Brillo al 42 %** indica que se ha podido leer el monitor. La escritura se comprueba después. **Solo imagen · Brillo sin cambios** indica que no se dispone de una lectura física válida para ese modo.
-2. Pulsa **Probar 10 segundos** y espera sin tocar el ratón. El temporizador empieza antes del primer cambio visual. Al vencer, DimAway quita el negro e intenta recuperar el brillo de cada pantalla. Las comunicaciones físicas pueden tardar unos segundos más.
-3. Revisa las filas y el menú físico. **Brillo mínimo verificado** significa que el monitor ha devuelto el valor cero. **Brillo mínimo sin confirmar** puede significar que limita el mínimo, que ignora la escritura o que falló la consulta. Comprueba también que el brillo vuelve al valor anotado.
-4. Repite la prueba y haz **doble clic** antes de que transcurran los diez segundos. Si la recuperación manual termina bien, verás **Activar descanso**. Este botón mantiene el modo activo hasta que lo restaures o cambie la configuración de pantallas. DimAway recuerda el resultado al volver a abrirse si identifica las mismas pantallas y ajustes. Los cambios de método o de pantallas requieren otra prueba. Puedes repetirla en **Ajustes**.
+1. Abre DimAway. La primera detección consulta el brillo. Un valor como **Brillo al 42%** indica que se ha podido leer el monitor. La escritura se comprueba después. Si ves **Solo imagen**, la app dejará el brillo físico sin cambios.
+2. Pulsa **Probar 10 segundos** y espera sin pulsar Espacio ni hacer doble clic. El temporizador empieza antes del primer cambio visual. Al vencer, DimAway quita el negro e intenta recuperar el brillo de cada pantalla. Las comunicaciones físicas pueden tardar unos segundos más.
+3. Revisa las filas y el menú físico. Una secuencia como **Brillo 42% → 0% → 42%** confirma el nivel inicial, el mínimo y la restauración según las lecturas del monitor. **Brillo sin cambios · 42%** indica que el monitor sigue devolviendo el valor original. **Brillo mínimo sin confirmar** puede significar que limita el mínimo, que ignora la escritura o que falló la consulta. Comprueba también que el brillo vuelve al valor anotado.
+4. Repite la prueba y pulsa **Espacio** o haz **doble clic** antes de que transcurran los diez segundos. Si la recuperación manual termina bien, verás **Activar descanso**. Este botón mantiene el modo activo hasta que lo restaures o cambie la configuración de pantallas. DimAway recuerda el resultado al volver a abrirse si identifica las mismas pantallas y ajustes. Los cambios de método o de pantallas requieren otra prueba. Puedes repetirla en **Ajustes**.
+
+## Resultados de la detección
+
+| Resultado | Significado |
+| --- | --- |
+| Sin canal de brillo | DimAway no pudo asociar la pantalla con un canal de control seguro. |
+| DDC/CI sin respuesta | Hay una vía de comunicación, pero no se obtuvo respuesta de brillo. |
+| Brillo no compatible | El monitor respondió que no admite este control. |
+| Lectura inválida | La respuesta llegó dañada o fuera de rango. |
+| Tiempo agotado o fallo de lectura | La consulta tardó demasiado o se interrumpió. |
+| Brillo sin cambios en Solo imagen o Capa negra | El método seleccionado omite el control físico. |
 
 ## Qué probar con un conmutador
 
@@ -28,7 +39,7 @@ El Mac puede recibir nombres de modelos genéricos o desactualizados. Usa la ori
 | A | HDMI del Mac → KVM → monitor horizontal | Compara el brillo del menú físico con la lectura de DimAway. |
 | B | USB-C → adaptador HDMI → KVM → monitor vertical | Repite la prueba aunque la ruta A haya funcionado. |
 
-En el engranaje de ajustes puedes elegir por pantalla **Capa negra**, **Solo imagen** o **Automático**. Para aislar un problema, deja una pantalla en capa negra y prueba automático en la otra. Invierte la selección y repite. Los ajustes se recuerdan localmente por identificador. Si la identidad es ambigua, DimAway utiliza la capa sin escribir en el hardware.
+En el engranaje de ajustes puedes elegir por pantalla **Capa negra**, **Solo imagen** o **Brillo mínimo + negro (auto)**. Para aislar un problema, deja una pantalla en capa negra y prueba automático en la otra. Invierte la selección y repite. Los ajustes se recuerdan localmente por identificador. Si la identidad es ambigua, DimAway utiliza la capa sin escribir en el hardware.
 
 Si no hay lectura, comprueba DDC/CI en el menú físico. Cuando sea práctico, compara la misma pantalla conectada directamente al Mac y luego a través del KVM. Un adaptador puede transmitir vídeo y bloquear DDC/CI. Introducir el nombre del monitor manualmente no abre ese canal.
 
@@ -36,12 +47,13 @@ Si no hay lectura, comprueba DDC/CI en el menú físico. Cuando sea práctico, c
 
 ## Chrome Remote Desktop
 
-Conecta el cliente remoto **antes** de hacer una prueba de diez segundos y mantén acceso local. Comprueba si el cliente ve la imagen y si transmite el doble clic. El modo gamma podría dejar visible el escritorio remoto. La capa negra podría taparlo. En ambos casos intenta restaurar desde el cliente y comprueba el resultado en el Mac. Si no funciona, espera al temporizador y evita sesiones sin límite a distancia.
+Conecta el cliente remoto **antes** de hacer una prueba de diez segundos y mantén acceso local. Comprueba si el cliente ve la imagen y si transmite Espacio o el doble clic. El modo gamma podría dejar visible el escritorio remoto. La capa negra podría taparlo. En ambos casos intenta restaurar desde el cliente y comprueba el resultado en el Mac. Si no funciona, espera al temporizador y evita sesiones sin límite a distancia.
 
 Durante el descanso, un panel en cada pantalla recoge los clics. Puede impedir que una automatización controle el ratón del escritorio o un doble clic automatizado puede activar la restauración. Los agentes que usan capturas pueden ver la capa. Si macOS bloquea la sesión por su política de seguridad, necesitarás desbloquearla de la forma habitual.
 
 ## Recuperación
 
+- **Espacio** — pulsa y suelta la tecla sin modificadores.
 - **Doble clic** — hazlo en cualquier pantalla con el botón principal del ratón.
 - **Otra vía** — vuelve a abrir DimAway. Si la app ya está en ejecución, se solicita la restauración.
 - **Después de un cierre inesperado** — abre DimAway de nuevo. Si faltan pantallas, selecciona el Mac en el KVM, reconéctalas por los mismos puertos y pulsa **Restaurar pantallas**. Una misma salida puede tener otro identificador después de cambiar el cableado.
@@ -52,4 +64,4 @@ Durante el descanso, un panel en cada pantalla recoge los clics. Puede impedir q
 
 Mantén la misma iluminación y contenido, sin otras utilidades que regulen el brillo. Compara los tres modos, uno cada vez. Si dispones de medidor, mide cada monitor por separado con los mismos ajustes. El negro visual de un LCD puede seguir dejando pasar luz. El valor cero tampoco garantiza retroiluminación apagada.
 
-Anota para cada pantalla el puerto y adaptador, el método aplicado, el brillo inicial, si se verificó el mínimo, el brillo al volver, si funcionó el doble clic remoto y, si los mediste, los vatios. No hacen falta números de serie. Prueba también un segundo escritorio, una app a pantalla completa y una tarea gráfica no crítica antes de dejar el equipo sin supervisión.
+Anota para cada pantalla el puerto y adaptador, el método aplicado, el brillo inicial, si se verificó el mínimo, el brillo al volver, si funcionó el gesto remoto y, si los mediste, los vatios. No hacen falta números de serie. Prueba también un segundo escritorio, una app a pantalla completa y una tarea gráfica no crítica antes de dejar el equipo sin supervisión.

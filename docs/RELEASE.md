@@ -1,19 +1,19 @@
-## Vista previa
+## DimAway para Mac con chip de Apple · macOS 14 o posterior
 
-Para Mac con chip de Apple y macOS 14 o posterior. Descarga **DimAway.dmg**, ábrelo y arrastra **DimAway** a **Aplicaciones**.
+Descarga **DimAway.dmg**. Si utilizas una versión anterior, sal de DimAway. Abre el nuevo instalador, arrastra **DimAway** a **Aplicaciones** y selecciona **Reemplazar**.
 
-1. Pulsa **Probar 10 segundos** y haz **doble clic en cualquier pantalla** para recuperar la imagen. Si no haces nada, la prueba se detiene automáticamente.
-2. Una vez comprobado el doble clic, pulsa **Activar descanso** para dejar el Mac trabajando. Para volver, haz doble clic.
-3. Si usas Chrome Remote Desktop, prueba el doble clic desde una conexión ya abierta antes de dejar el equipo sin supervisión.
+- Pulsa **Espacio** o haz **doble clic** en cualquier pantalla para volver. Basta con una de las dos acciones. Pruébala con **Probar 10 segundos** desde el Mac o tu conexión remota. Si no haces nada, la imagen vuelve automáticamente.
+- Cada pantalla identificada utiliza **Brillo mínimo + negro (auto)** por defecto. Se conservan las preferencias anteriores. La app prueba más formas de leer el brillo por HDMI y comprueba el resultado de cada cambio.
+- Tras la prueba, una secuencia como **Brillo 65% → 0% → 65%** indica los niveles confirmados antes, durante y después. **Solo imagen** indica que DimAway oscurece la imagen sin cambiar el brillo físico. Algunos monitores, adaptadores y KVM impiden controlar el brillo. El valor cero puede dejar algo de luz en el panel.
 
-La aplicación tiene firma local y aún no está notarizada por Apple. macOS puede bloquear la primera apertura. [Guía de Apple](https://support.apple.com/es-es/102445).
+Esta versión de prueba tiene firma local y aún no está notarizada por Apple. Si macOS impide la apertura y confías en la descarga, pulsa **Listo** y busca **Abrir igualmente** en **Ajustes del Sistema → Privacidad y seguridad**. [Guía de Apple](https://support.apple.com/es-es/102445).
 
-El control físico del brillo depende del monitor, el puerto y el conmutador. Las pantallas pueden conservar luz residual. Durante el descanso, DimAway recoge los clics, lo que puede interferir con automatizaciones gráficas. El teclado sigue activo y la sesión no queda protegida por DimAway.
-
-[Guía en español](https://github.com/Alexmmarin94/dimaway/blob/main/docs/ES.md)
+El Mac sigue trabajando y DimAway no bloquea la sesión. Durante el descanso recoge los clics y reserva Espacio. Esto puede afectar a las automatizaciones gráficas. [Guía de uso](https://github.com/Alexmmarin94/dimaway/blob/main/docs/ES.md).
 
 ## English
 
-For Apple Silicon Macs with macOS 14 or newer. Open **DimAway.dmg** and drag DimAway into **Applications**. Start the 10-second test and double-click anywhere to restore the picture. Test this locally and through your remote client before unattended use.
+For Apple Silicon Macs with macOS 14 or newer. Quit DimAway before updating. Open **DimAway.dmg** and drag DimAway into **Applications**. Test **Space** or a **double-click** during the 10-second trial. Either action restores the picture. Test remote access before unattended use.
 
-This preview is ad hoc signed and not notarized. macOS may block the first launch. Hardware brightness and remote input depend on your setup. DimAway intercepts clicks during blackout and does not lock the session.
+**Minimum brightness + black (auto)** tries to reduce and restore hardware brightness independently on each display. Saved choices are preserved. **Image only** means hardware brightness was left alone. Some monitors, adapters and KVMs block DDC/CI.
+
+This preview is ad hoc signed and not notarized. macOS may block the first launch. DimAway intercepts clicks and Space during blackout and does not lock the session.

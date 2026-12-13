@@ -1,6 +1,6 @@
 import Foundation
 
-/// A verified double click can be reused only for the same unambiguous desktop.
+/// A verified manual restore can be reused only for the same unambiguous desktop.
 /// Display order and temporary CoreGraphics IDs can change across launches.
 public struct TrialConfiguration: Codable, Equatable {
     private struct Screen: Codable, Equatable {
