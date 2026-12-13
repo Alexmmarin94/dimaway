@@ -86,7 +86,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         window.delegate = self
         window.center()
         show()
-        desktop.onDoubleClick = { [weak self] in self?.wake(manual: true) }
+        desktop.onWake = { [weak self] in self?.wake(manual: true) }
         session.changed = { [weak self] in self?.sessionChanged() }
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(remoteRestore),
             name: Self.restoreNotification, object: nil)

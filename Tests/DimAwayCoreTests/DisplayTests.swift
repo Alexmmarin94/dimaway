@@ -25,6 +25,18 @@ final class DisplayTests: XCTestCase {
         XCTAssertEqual(Luminance.decode(bytes), .ddc(value: 329, maximum: 868))
     }
 
+    func testDistinguishUnsupportedFromCorruptedOrMissingReplies() throws {
+        XCTAssertEqual(Luminance.probe(frame(status: 1)), .unsupported)
+        var corrupted = frame(status: 1)
+        corrupted[10] ^= 0x80
+        XCTAssertEqual(Luminance.probe(corrupted), .invalidReply)
+        XCTAssertEqual(Luminance.probe(Array(repeating: 0, count: 12)), .noReply)
+        let result = Luminance.probe(Array(frame().prefix(11)))
+        XCTAssertEqual(result, .measured(.ddc(value: 73, maximum: 100)))
+        let encoded = try JSONEncoder().encode(result)
+        XCTAssertEqual(try JSONDecoder().decode(BrightnessProbe.self, from: encoded), result)
+    }
+
     func testRejectInvalidReplies() {
         XCTAssertNil(Luminance.decode([]))
         XCTAssertNil(Luminance.decode(Array(frame().prefix(10))))

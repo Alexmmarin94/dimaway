@@ -14,6 +14,16 @@ public struct Display: Equatable, Identifiable {
     }
 }
 
+public enum BrightnessProbe: Codable, Equatable {
+    case measured(Brightness)
+    case noRoute, noReply, timeout, unsupported, invalidReply, unavailable
+
+    public var value: Brightness? {
+        guard case .measured(let level) = self, level.valid else { return nil }
+        return level
+    }
+}
+
 public enum Brightness: Codable, Equatable {
     case native(Float)
     case ddc(value: UInt16, maximum: UInt16)
@@ -88,11 +98,18 @@ public enum Luminance {
     }
 
     public static func decode(_ reply: [UInt8]) -> Brightness? {
+        probe(reply).value
+    }
+
+    public static func probe(_ reply: [UInt8]) -> BrightnessProbe {
+        if reply.allSatisfy({ $0 == 0 }) { return .noReply }
         guard reply.count >= 11, reply[0] == 0x6E, reply[1] == 0x88 || reply[1] == 0x51,
-              reply[2] == 0x02, reply[3] == 0, reply[4] == 0x10,
-              reply[2...9].reduce(0x50 ^ 0x6E ^ 0x88, ^) == reply[10] else { return nil }
+              reply[2] == 0x02, reply[4] == 0x10,
+              reply[2...9].reduce(0x50 ^ 0x6E ^ 0x88, ^) == reply[10] else { return .invalidReply }
+        if reply[3] == 1 { return .unsupported }
+        guard reply[3] == 0 else { return .invalidReply }
         let reading = Brightness.ddc(value: UInt16(reply[8]) << 8 | UInt16(reply[9]),
                                       maximum: UInt16(reply[6]) << 8 | UInt16(reply[7]))
-        return reading.valid ? reading : nil
+        return reading.valid ? .measured(reading) : .invalidReply
     }
 }

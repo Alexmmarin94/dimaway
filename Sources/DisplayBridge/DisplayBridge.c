@@ -4,6 +4,7 @@
 #include <IOKit/IOKitLib.h>
 #include <dlfcn.h>
 #include <string.h>
+#include <stdlib.h>
 #include <unistd.h>
 
 static void *displayServices(void) {
@@ -85,33 +86,117 @@ static uint32_t chipAddress(io_service_t proxy) {
 }
 #endif
 
-bool DATransfer(uint32_t display, const uint8_t *packet, uint32_t length, uint8_t *reply) {
+typedef IOReturn (*Transfer)(CFTypeRef, uint32_t, uint32_t, void *, uint32_t);
+typedef CFTypeRef (*CreateService)(CFAllocatorRef, io_service_t);
+
+struct DABus {
+    CFTypeRef service;
+    uint32_t address;
+    Transfer send;
+    Transfer receive;
+};
+
 #if defined(__arm64__)
-    if (CGDisplayIsBuiltin(display) || !packet || length != (reply ? 4 : 6) ||
-        packet[1] != (reply ? 1 : 3) || packet[2] != 0x10) return false;
-    typedef IOReturn (*Transfer)(CFTypeRef, uint32_t, uint32_t, void *, uint32_t);
-    CFTypeRef (*create)(CFAllocatorRef, io_service_t) =
-        dlsym(RTLD_DEFAULT, "IOAVServiceCreateWithService");
+// Some HDMI adapters expose the DDC service outside the framebuffer subtree.
+// As a fallback read the EDID over each external service, and accept a match
+// only if it is unique on both sides. Never infer identity from port order.
+static bool matchesEDID(const uint8_t *data, uint32_t display) {
+    const uint8_t header[] = {0, 255, 255, 255, 255, 255, 255, 0};
+    if (memcmp(data, header, sizeof(header))) return false;
+    uint8_t sum = 0;
+    for (int i = 0; i < 128; i++) sum += data[i];
+    uint32_t vendor = (data[8] << 8) | data[9];
+    uint32_t model = data[10] | (data[11] << 8);
+    uint32_t serial = data[12] | (data[13] << 8) | (data[14] << 16) | ((uint32_t)data[15] << 24);
+    return sum == 0 && vendor && model && vendor == CGDisplayVendorNumber(display) &&
+        model == CGDisplayModelNumber(display) && serial == CGDisplaySerialNumber(display);
+}
+
+static io_service_t copyEDIDProxy(uint32_t display, CreateService create, Transfer readI2C) {
+    CGDirectDisplayID ids[32];
+    uint32_t count = 0;
+    if (CGGetOnlineDisplayList(32, ids, &count) != kCGErrorSuccess || count >= 32) return 0;
+    for (uint32_t i = 0; i < count; i++) {
+        if (ids[i] != display && CGDisplayVendorNumber(ids[i]) == CGDisplayVendorNumber(display) &&
+            CGDisplayModelNumber(ids[i]) == CGDisplayModelNumber(display) &&
+            CGDisplaySerialNumber(ids[i]) == CGDisplaySerialNumber(display)) return 0;
+    }
+
+    io_iterator_t iter = 0;
+    if (IOServiceGetMatchingServices(kIOMainPortDefault, IOServiceMatching("DCPAVServiceProxy"),
+                                     &iter) != KERN_SUCCESS) return 0;
+    io_service_t node, match = 0;
+    while ((node = IOIteratorNext(iter))) {
+        if (propertyEquals(node, CFSTR("Location"), CFSTR("External"))) {
+            CFTypeRef handle = create(NULL, node);
+            if (handle) {
+                uint8_t edid[128] = {0};
+                bool valid = readI2C(handle, 0x50, 0, edid, sizeof(edid)) == kIOReturnSuccess &&
+                             matchesEDID(edid, display);
+                CFRelease(handle);
+                if (valid) {
+                    if (match) {
+                        IOObjectRelease(match);
+                        IOObjectRelease(node);
+                        match = 0;
+                        break;
+                    }
+                    match = node;
+                    continue;
+                }
+            }
+        }
+        IOObjectRelease(node);
+    }
+    IOObjectRelease(iter);
+    return match;
+}
+#endif
+
+DABus *DAOpenBus(uint32_t display) {
+#if defined(__arm64__)
+    if (CGDisplayIsBuiltin(display)) return NULL;
+    CreateService create = dlsym(RTLD_DEFAULT, "IOAVServiceCreateWithService");
     Transfer send = dlsym(RTLD_DEFAULT, "IOAVServiceWriteI2C");
     Transfer receive = dlsym(RTLD_DEFAULT, "IOAVServiceReadI2C");
-    if (!create || !send || !receive) return false;
+    if (!create || !send || !receive) return NULL;
     io_service_t proxy = copyProxy(display);
-    if (!proxy) return false;
+    if (!proxy) proxy = copyEDIDProxy(display, create, receive);
+    if (!proxy) return NULL;
     uint32_t address = chipAddress(proxy);
     CFTypeRef service = create(NULL, proxy);
     IOObjectRelease(proxy);
-    if (!service) return false;
+    if (!service) return NULL;
+    DABus *bus = malloc(sizeof(*bus));
+    if (bus) *bus = (DABus){service, address, send, receive};
+    else CFRelease(service);
+    return bus;
+#else
+    return NULL;
+#endif
+}
+
+void DACloseBus(DABus *bus) {
+    CFRelease(bus->service);
+    free(bus);
+}
+
+bool DATransfer(DABus *bus, const uint8_t *packet, uint32_t length, uint8_t *reply, int attempt) {
+    if (!bus || !packet || length != (reply ? 4 : 6) ||
+        packet[1] != (reply ? 1 : 3) || packet[2] != 0x10) return false;
     uint8_t data[6];
     memcpy(data, packet, length);
-    usleep(10000);
-    bool ok = send(service, address, 0x51, data, length) == kIOReturnSuccess;
-    if (reply && ok) {
-        usleep(50000);
-        ok = receive(service, address, 0x51, reply, 12) == kIOReturnSuccess;
+    // Retry reads with a longer settling time, then the 11-byte, zero-offset
+    // variant used by some bridges. Writes always use the standard checksum.
+    bool alternate = reply && attempt == 2;
+    if (alternate) data[3] ^= 0x51;
+    for (int i = 0; i < ((reply && attempt > 0) ? 2 : 1); i++) {
+        usleep(10000);
+        if (bus->send(bus->service, bus->address, 0x51, data, length) != kIOReturnSuccess)
+            return false;
     }
-    CFRelease(service);
-    return ok;
-#else
-    return false;
-#endif
+    if (!reply) return true;
+    usleep(attempt == 0 ? 50000 : 90000);
+    return bus->receive(bus->service, bus->address, alternate ? 0 : 0x51, reply,
+                        alternate ? 11 : 12) == kIOReturnSuccess;
 }

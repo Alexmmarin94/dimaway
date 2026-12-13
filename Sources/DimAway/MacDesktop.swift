@@ -1,4 +1,5 @@
 import AppKit
+import Carbon.HIToolbox
 import IOKit.pwr_mgt
 import DimAwayCore
 
@@ -11,9 +12,22 @@ extension NSScreen {
 /// Consume both clicks before removing the panel so the second mouse-up
 /// cannot reach an app underneath. Each screen starts with fresh state.
 final class WakeView: NSView {
-    var onDoubleClick: (() -> Void)?
+    var onWake: (() -> Void)?
     private var detector = DoubleClick()
     private var press: NSPoint?
+
+    override var acceptsFirstResponder: Bool { true }
+    override func keyDown(with event: NSEvent) {
+        if event.keyCode != UInt16(kVK_Space) { super.keyDown(with: event) }
+    }
+    override func keyUp(with event: NSEvent) {
+        guard event.keyCode == UInt16(kVK_Space),
+              event.modifierFlags.intersection([.command, .option, .control, .shift]).isEmpty else {
+            super.keyUp(with: event)
+            return
+        }
+        onWake?()
+    }
 
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override func mouseDown(with event: NSEvent) { press = event.locationInWindow }
@@ -27,14 +41,20 @@ final class WakeView: NSView {
         }
         if detector.release(at: event.timestamp, x: point.x, y: point.y,
                             interval: NSEvent.doubleClickInterval) {
-            onDoubleClick?()
+            onWake?()
         }
     }
 }
 
+private final class WakePanel: NSPanel {
+    override var canBecomeKey: Bool { true }
+}
+
 @MainActor
 final class MacDesktop: Desktop {
-    var onDoubleClick: (() -> Void)?
+    var onWake: (() -> Void)?
+    private let space = SpaceShortcut()
+    private var globalSpace = false
     private var panels = [NSPanel]()
     private var assertions = [IOPMAssertionID]()
     private var hiddenCursor: CGDirectDisplayID?
@@ -47,12 +67,12 @@ final class MacDesktop: Desktop {
         }
     }
 
-    func readBrightness(_ display: Display) async -> Brightness? {
+    func readBrightness(_ display: Display) async -> BrightnessProbe {
         await Hardware.run(display)
     }
 
     func setBrightness(_ value: Brightness, on display: Display) async -> Brightness? {
-        await Hardware.run(display, target: value)
+        (await Hardware.run(display, target: value)).value
     }
 
     func readGamma(_ display: Display) -> Gamma? {
@@ -84,10 +104,10 @@ final class MacDesktop: Desktop {
 
     func installPanel(_ display: Display, black: Bool) -> Bool {
         guard let screen = NSScreen.screens.first(where: { $0.displayID == display.id }) else { return false }
-        let panel = NSPanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
+        let panel = WakePanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: false)
         let receiver = WakeView(frame: NSRect(origin: .zero, size: screen.frame.size))
-        receiver.onDoubleClick = onDoubleClick
+        receiver.onWake = onWake
         panel.contentView = receiver
         // Fully transparent pixels may pass mouse events through on macOS.
         panel.isOpaque = black
@@ -100,6 +120,11 @@ final class MacDesktop: Desktop {
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
         panel.setFrame(screen.frame, display: true)
         panel.orderFrontRegardless()
+        if panels.isEmpty && !globalSpace {
+            // If another app owns the shortcut, receive local key events here.
+            panel.makeKey()
+            panel.makeFirstResponder(receiver)
+        }
         panels.append(panel)
         return panel.isVisible
     }
@@ -116,12 +141,16 @@ final class MacDesktop: Desktop {
             }
             assertions.append(id)
         }
+        space.onRelease = onWake
+        globalSpace = space.register()
         let main = CGMainDisplayID()
         if CGDisplayHideCursor(main) == .success { hiddenCursor = main }
         return true
     }
 
     func endProtection() {
+        space.unregister()
+        globalSpace = false
         panels.forEach { $0.orderOut(nil) }
         panels.removeAll()
         if let hiddenCursor { CGDisplayShowCursor(hiddenCursor) }

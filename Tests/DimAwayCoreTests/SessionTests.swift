@@ -24,9 +24,10 @@ private final class FakeDesktop: Desktop {
     var onWrite: (() async -> Void)?
     var onGamma: (() -> Void)?
 
-    func readBrightness(_ display: Display) async -> Brightness? {
+    var missing: BrightnessProbe = .noReply
+    func readBrightness(_ display: Display) async -> BrightnessProbe {
         reads.append(display.id)
-        return brightness[display.key!]
+        return brightness[display.key!].map(BrightnessProbe.measured) ?? missing
     }
     func setBrightness(_ value: Brightness, on display: Display) async -> Brightness? {
         writes.append(value)
@@ -121,6 +122,25 @@ final class SessionTests: XCTestCase {
         XCTAssertTrue(mac.writes.isEmpty)
     }
 
+    @MainActor func testAutomaticMinimumIsIndependentOfBlockedSecondMonitor() async {
+        let mac = FakeDesktop()
+        mac.brightness["tall"] = nil
+        let session = Session(desktop: mac, file: file)
+        for failure in [BrightnessProbe.noRoute, .noReply, .unsupported, .invalidReply, .timeout, .unavailable] {
+            mac.missing = failure
+            mac.writes = []
+            await session.inspect()
+            XCTAssertEqual(session.reports.map(\.probe), [.measured(original), failure])
+            await session.start(modes: [:], timed: true)
+            XCTAssertEqual(session.reports.map(\.dimmed), [original.minimum, nil])
+            XCTAssertEqual(mac.panels, [1, 2])
+            await session.restore()
+            XCTAssertEqual(session.reports.map(\.brightnessRestored), [true, nil])
+            XCTAssertEqual(session.reports.last?.probe, failure)
+            XCTAssertEqual(mac.writes, [original.minimum, original])
+        }
+    }
+
     @MainActor func testEveryDisplayReceivesClicksAndPanelsAreRemoved() async {
         let mac = FakeDesktop()
         let session = Session(desktop: mac, file: file)
@@ -159,6 +179,7 @@ final class SessionTests: XCTestCase {
         let session = Session(desktop: mac, file: file)
         await session.start(modes: [:], timed: false)
         XCTAssertEqual(session.reports.map(\.minimumVerified), [false, false])
+        XCTAssertEqual(session.reports.map(\.dimmed), [original, .native(0.7)])
         await session.restore()
         XCTAssertEqual(session.phase, .idle)
     }

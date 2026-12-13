@@ -3,7 +3,7 @@ import Foundation
 @MainActor
 public protocol Desktop: AnyObject {
     var displays: [Display] { get }
-    func readBrightness(_ display: Display) async -> Brightness?
+    func readBrightness(_ display: Display) async -> BrightnessProbe
     /// Return the actual reading after writing. A successful send is insufficient.
     func setBrightness(_ value: Brightness, on display: Display) async -> Brightness?
     func readGamma(_ display: Display) -> Gamma?
@@ -20,7 +20,9 @@ public enum Problem { case storage, noDisplays, protection, coverage, recovery, 
 
 public struct Report {
     public let display: Display
-    public var original: Brightness?
+    public var probe: BrightnessProbe?
+    public var original: Brightness? { probe?.value }
+    public var dimmed: Brightness?
     public var visual: Visual?
     public var minimumVerified: Bool?
     public var brightnessRestored: Bool?
@@ -77,9 +79,12 @@ public final class Session {
         reports = []
         for screen in screens {
             var report = Report(display: screen)
-            if let key = uniqueKey(screen, among: screens), modes[key, default: .automatic] == .automatic,
-               let value = await desktop.readBrightness(screen), value.valid {
-                report.original = value
+            if let key = uniqueKey(screen, among: screens) {
+                if modes[key, default: .automatic] == .automatic {
+                    report.probe = await desktop.readBrightness(screen)
+                }
+            } else {
+                report.probe = .noRoute
             }
             reports.append(report)
         }
@@ -97,13 +102,21 @@ public final class Session {
         reports = screens.map { Report(display: $0) }
         var snapshot = [String: Backup]()
         for (i, screen) in screens.enumerated() {
-            guard let key = uniqueKey(screen, among: screens) else { continue }
+            guard let key = uniqueKey(screen, among: screens) else {
+                reports[i].probe = .noRoute
+                continue
+            }
             var item = Backup()
             let mode = modes[key] ?? .automatic
-            if mode == .automatic, let value = await desktop.readBrightness(screen), value.valid {
-                reports[i].original = value
-                if !value.matches(value.minimum) { item.brightness = value }
-                else { reports[i].minimumVerified = true }
+            if mode == .automatic {
+                let probe = await desktop.readBrightness(screen)
+                reports[i].probe = probe
+                if let value = probe.value {
+                    if value.matches(value.minimum) {
+                        reports[i].minimumVerified = true
+                        reports[i].dimmed = value
+                    } else { item.brightness = value }
+                }
             }
             if cancelled { phase = .idle; return }
             if mode != .overlay, let gamma = desktop.readGamma(screen), gamma.valid, !gamma.isBlack {
@@ -149,6 +162,7 @@ public final class Session {
             guard !cancelled else { break }
             guard let key = screen.key, let original = backups[key]?.brightness else { continue }
             let actual = await desktop.setBrightness(original.minimum, on: screen)
+            reports[i].dimmed = actual
             reports[i].minimumVerified = original.minimum.matches(actual)
         }
         if cancelled { await finish() }

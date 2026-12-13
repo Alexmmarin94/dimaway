@@ -20,34 +20,60 @@ extension Problem {
 private extension Mode {
     var label: String {
         switch self {
-        case .automatic: return tr("Automático", "Automatic")
+        case .automatic: return tr("Brillo mínimo + negro (auto)", "Minimum brightness + black (auto)")
         case .visual: return tr("Solo imagen", "Image only")
         case .overlay: return tr("Capa negra", "Black overlay")
         }
     }
 }
 
-private extension Report {
+private extension Brightness {
+    var percentage: String {
+        let fraction: Double
+        switch self {
+        case .native(let value): fraction = Double(value)
+        case .ddc(let value, let limit): fraction = Double(value) / Double(limit)
+        }
+        let number = Int((fraction * 100).rounded())
+        if number == 0 && fraction > 0 { return "<1%" }
+        return "\(number)%"
+    }
+}
+
+extension Report {
     var summary: String {
         if brightnessRestored == false || gammaRestored == false {
             return tr("Pendiente de restaurar", "Restore pending")
         }
-        if minimumVerified == false {
-            return tr("Brillo mínimo sin confirmar", "Minimum brightness unconfirmed")
+        if let original {
+            if minimumVerified == false {
+                if let dimmed, dimmed.valid, original.matches(dimmed) {
+                    return tr("Brillo sin cambios", "Brightness unchanged") + " · " + dimmed.percentage
+                }
+                return tr("Brillo mínimo sin confirmar", "Minimum brightness unconfirmed")
+            }
+            if minimumVerified == true {
+                if original.matches(original.minimum) {
+                    return tr("Ya estaba al mínimo", "Already at minimum")
+                }
+                if brightnessRestored == true, let dimmed, dimmed.valid {
+                    return tr("Brillo ", "Brightness ") + [original, dimmed, original]
+                        .map(\.percentage).joined(separator: " → ")
+                }
+                return tr("Brillo mínimo verificado", "Minimum brightness verified")
+            }
+            return tr("Brillo al ", "Brightness at ") + original.percentage
         }
-        if minimumVerified == true {
-            return tr("Brillo mínimo verificado", "Minimum brightness verified")
+        let prefix = tr("Solo imagen · ", "Image only · ")
+        switch probe {
+        case .noRoute: return prefix + tr("Sin canal de brillo", "No brightness channel")
+        case .noReply: return prefix + tr("DDC/CI sin respuesta", "No DDC/CI reply")
+        case .unsupported: return prefix + tr("Brillo no compatible", "Brightness unsupported")
+        case .timeout: return prefix + tr("Tiempo agotado", "Request timed out")
+        case .unavailable: return prefix + tr("Fallo de lectura", "Read failed")
+        case .invalidReply, .measured: return prefix + tr("Lectura inválida", "Invalid reading")
+        case nil: return prefix + tr("Brillo sin cambios", "Brightness unchanged")
         }
-        switch original {
-        case .native(let value): return brightnessLabel(Double(value))
-        case .ddc(let value, let limit): return brightnessLabel(Double(value) / Double(limit))
-        case nil: return tr("Solo imagen · Brillo sin cambios", "Image only · Brightness unchanged")
-        }
-    }
-
-    private func brightnessLabel(_ value: Double) -> String {
-        let percent = Int((value * 100).rounded())
-        return tr("Brillo al \(percent) %", "Brightness at \(percent)%")
     }
 }
 
@@ -140,27 +166,27 @@ struct MainView: View {
                                 Picker(tr("Método", "Method"), selection: model.choice(for: report.display)) {
                                     ForEach(Mode.allCases, id: \.self) { Text($0.label).tag($0) }
                                 }.labelsHidden().disabled(state != .idle || !model.configurable(report.display))
-                            } else {
-                                Text(report.summary).font(.system(size: 12)).foregroundStyle(muted)
                             }
+                            Text(report.summary).font(.system(size: 12)).foregroundStyle(muted)
+                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
                         }
                         Spacer(minLength: 0)
                     }
                     .padding(.horizontal, 15)
-                    .frame(minHeight: model.settings ? 75 : 65)
+                    .frame(minHeight: model.settings ? 95 : 65)
                 }
             }
         }
         .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(228, CGFloat(reports.count) * (model.settings ? 76 : 66)))
+        .frame(height: min(228, CGFloat(reports.count) * (model.settings ? 96 : 66)))
         .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 15))
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.08)))
     }
 
     private var settings: some View {
         VStack(spacing: 17) {
-            Text(tr("En automático, DimAway baja el brillo cuando puede. Si la pantalla no lo permite, oscurece solo la imagen.",
-                    "Automatic lowers brightness when possible. Otherwise, DimAway darkens just the image."))
+            Text(tr("Por defecto, DimAway intenta bajar el brillo al mínimo y lo restaura al volver. Si ves «Solo imagen», comprueba DDC/CI en el monitor. Algunos adaptadores y KVM bloquean el control del brillo.",
+                    "By default, DimAway tries minimum brightness and restores it when you return. If you see “Image only”, check DDC/CI on the monitor. Some adapters and KVMs block brightness control."))
                 .font(.system(size: 13)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
@@ -190,12 +216,12 @@ struct MainView: View {
             }
             .buttonStyle(PrimaryButton()).disabled(!restore && state != .idle)
             VStack(spacing: 9) {
-                Label(tr("Doble clic para volver", "Double-click to return"), systemImage: "cursorarrow.click.2")
+                Label(tr("Doble clic o Espacio para volver", "Double-click or press Space to return"), systemImage: "cursorarrow.click.2")
                     .foregroundStyle(accent).font(.system(size: 13, weight: .medium))
                 Text(model.unlocked || restore
                      ? tr("El Mac sigue trabajando. DimAway no bloquea la sesión.", "Your Mac stays awake. DimAway doesn’t lock it.")
-                     : tr("Haz doble clic en cualquier pantalla durante la prueba. Si no haces nada, la imagen vuelve en 10 segundos.",
-                          "Double-click anywhere during the test. If you do nothing, the picture returns in 10 seconds."))
+                     : tr("Prueba cualquiera de las dos opciones. Si no haces nada, la imagen vuelve en 10 segundos.",
+                          "Try either option. If you do nothing, the picture returns in 10 seconds."))
                     .font(.system(size: 12)).foregroundStyle(muted).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
