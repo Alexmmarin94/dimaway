@@ -10,7 +10,7 @@ extension NSScreen {
 
 /// Consume both clicks before removing the panel so the second mouse-up
 /// cannot reach an app underneath. Each screen starts with fresh state.
-private final class WakeView: NSView {
+final class WakeView: NSView {
     var onDoubleClick: (() -> Void)?
     private var detector = DoubleClick()
     private var press: NSPoint?

@@ -11,7 +11,8 @@ targets += [
     .target(name: "DisplayBridge", linkerSettings: [
         .linkedFramework("IOKit"), .linkedFramework("CoreGraphics")
     ]),
-    .executableTarget(name: "DimAway", dependencies: ["DimAwayCore", "DisplayBridge"])
+    .executableTarget(name: "DimAway", dependencies: ["DimAwayCore", "DisplayBridge"]),
+    .testTarget(name: "MacTests", dependencies: ["DimAway"])
 ]
 #endif
 

@@ -18,26 +18,32 @@ struct Hardware: Codable {
     static func run(_ display: Display, target: Brightness? = nil) async -> Brightness? {
         guard let key = display.key, let executable = Bundle.main.executableURL else { return nil }
         let job = Hardware(id: display.id, key: key, target: target)
-        return await Task.detached { () -> Brightness? in
-            let process = Process()
-            process.executableURL = executable
-            let pipe = Pipe()
-            process.standardOutput = pipe
-            process.standardError = FileHandle.nullDevice
-            let done = DispatchSemaphore(value: 0)
-            process.terminationHandler = { _ in done.signal() }
-            do {
-                process.arguments = ["--hardware", try JSONEncoder().encode(job).base64EncodedString()]
-                try process.run()
-                if done.wait(timeout: .now() + 2) == .timedOut {
-                    if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-                    return nil
-                }
-                guard process.terminationStatus == 0 else { return nil }
-                let data = pipe.fileHandleForReading.readDataToEndOfFile()
-                return try JSONDecoder().decode(Brightness.self, from: data)
-            } catch { return nil }
-        }.value
+        return await withCheckedContinuation { continuation in
+            DispatchQueue.global(qos: .userInitiated).async {
+                continuation.resume(returning: job.runWorker(executable))
+            }
+        }
+    }
+
+    private func runWorker(_ executable: URL) -> Brightness? {
+        let process = Process()
+        process.executableURL = executable
+        let pipe = Pipe()
+        process.standardOutput = pipe
+        process.standardError = FileHandle.nullDevice
+        let done = DispatchSemaphore(value: 0)
+        process.terminationHandler = { _ in done.signal() }
+        do {
+            process.arguments = ["--hardware", try JSONEncoder().encode(self).base64EncodedString()]
+            try process.run()
+            if done.wait(timeout: .now() + 2) == .timedOut {
+                if process.isRunning { kill(process.processIdentifier, SIGKILL) }
+                return nil
+            }
+            guard process.terminationStatus == 0 else { return nil }
+            let data = pipe.fileHandleForReading.readDataToEndOfFile()
+            return try JSONDecoder().decode(Brightness.self, from: data)
+        } catch { return nil }
     }
 
     private var connected: Bool {
