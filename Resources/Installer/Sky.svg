@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="360" viewBox="0 0 600 360">
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#293464"/>
+      <stop offset=".31" stop-color="#879be2"/>
+      <stop offset=".57" stop-color="#c5cff9"/>
+      <stop offset=".81" stop-color="#f8d7dc"/>
+    </linearGradient>
+    <radialGradient id="haze">
+      <stop stop-color="#ffebce"/>
+      <stop offset="1" stop-color="#ffcca2" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="water" x2="0" y2="1">
+      <stop stop-color="#efc7ce"/><stop offset=".3" stop-color="#a9b5ed"/><stop offset="1" stop-color="#6168a9"/>
+    </linearGradient>
+    <linearGradient id="range" x2="0" y2="1">
+      <stop stop-color="#7279b7"/><stop offset="1" stop-color="#a1a2d0"/>
+    </linearGradient>
+    <linearGradient id="near" x2="0" y2="1">
+      <stop stop-color="#434982"/><stop offset="1" stop-color="#282f60"/>
+    </linearGradient>
+    <path id="star" d="M0 -5Q.5 -.5 4 0Q.5 .5 0 5Q-.5 .5 -4 0Q-.5 -.5 0 -5" fill="#fff"/>
+    <g id="stars" fill="#fff">
+      <circle cx="23" cy="41" r=".7"/><circle cx="51" cy="81" r="1.1"/><circle cx="69" cy="25" r=".8"/>
+      <circle cx="98" cy="59" r=".6"/><circle cx="180" cy="16" r=".7"/><circle cx="194" cy="56" r="1"/>
+      <circle cx="136" cy="67" r=".8"/><circle cx="21" cy="99" r=".7"/><circle cx="122" cy="31" r="1.1"/>
+      <circle cx="161" cy="49" r=".7"/><circle cx="230" cy="28" r=".7"/><circle cx="80" cy="100" r=".6"/>
+    </g>
+    <path id="pine" d="M0 0l-3 13 1.5-1-3.5 11 2.6-2-4 12 5.5-1v6h2v-6l5.5 1-4-12 2.5 2-3.5-11 1.5 1Z"/>
+    <g id="grove">
+      <use href="#pine" transform="translate(0 11) scale(.8)"/>
+      <use href="#pine" transform="translate(8 7) scale(.9)"/>
+      <use href="#pine" transform="translate(15 14) scale(.75)"/>
+      <use href="#pine" transform="translate(21 0) scale(1.12)"/>
+      <use href="#pine" transform="translate(30 12) scale(.84)"/>
+      <use href="#pine" transform="translate(35 17) scale(.68)"/>
+      <use href="#pine" transform="translate(41 10) scale(.86)"/>
+    </g>
+  </defs>
+
+  <rect width="600" height="360" fill="url(#sky)"/>
+  <ellipse cx="303" cy="282" rx="263" ry="129" fill="url(#haze)"/>
+  <g opacity=".8">
+    <use href="#stars"/><use href="#stars" x="226" y="7"/><use href="#stars" x="450" y="-3"/>
+    <use href="#star" x="86" y="44"/><use href="#star" x="471" y="61"/>
+    <use href="#star" transform="translate(221 78) scale(.72)"/>
+    <use href="#star" transform="translate(548 25) scale(.62)"/>
+    <use href="#star" transform="translate(373 52) scale(.8)"/>
+  </g>
+  <g fill="#f3f5ff" transform="translate(300 56)">
+    <path d="M-5-17A18 18 0 1 0 17 6A17 17 0 0 1-5-17"/>
+    <use href="#star" transform="translate(9 -10) scale(1.25)"/>
+    <use href="#star" transform="translate(17 -18) scale(.6)"/>
+  </g>
+  <!-- Drag direction. Finder supplies both icons and their localized labels. -->
+  <path d="M262 150h76m-16-16 16 16-16 16" fill="none" stroke="#394477"
+        stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>
+
+  <path fill="#aaa0c8" opacity=".8" d="M0 265L74 245 105 249 122 248 155 258 201 253 242 268 278 260 296 265 320 257 352 251 395 259 445 249 476 254 507 242 544 246 600 237V300H0Z"/>
+  <path fill="url(#range)" d="M0 211L55 238 74 239 114 258 140 255 180 266 204 265 249 278 264 274 297 282 328 277 355 268 376 264 405 257 437 264 484 245 499 248 538 235 561 235 600 215V300H0Z"/>
+  <path fill="#62689e" d="M0 249L42 244 112 267 154 268 178 275 193 274 235 285 263 290 312 287 353 278 383 276 414 268 476 264 520 254 550 246 600 239V301H0Z"/>
+  <path fill="url(#water)" d="M0 291H600V360H0Z"/>
+  <path stroke="#ffe0d3" opacity=".65" d="M201 294h141m-75 3h83m8 0h24m-103 3h49m-80 4h41m5 5h24m-21 7h15m-38 4h14"/>
+  <path stroke="#686da3" opacity=".5" d="M160 300h76m117 7h59m-80 16h105M210 318h44m-70 11h101m36 13h68m-153 5h45m-26 8h76"/>
+  <path fill="#474e87" d="M0 265L46 264 117 279 150 280 180 286 240 298H0ZM600 250L532 272 487 276 451 284 422 286 356 301H600Z"/>
+  <g fill="url(#near)">
+    <path d="M0 257L61 280 102 284 151 299 197 309 117 316 0 319ZM600 270L542 283 489 299 463 300 389 315 435 320 600 313Z"/>
+  </g>
+  <g fill="#242b57">
+    <use href="#grove" transform="translate(0 257) scale(1.4)"/>
+    <use href="#grove" transform="translate(50 280) scale(.92)"/>
+    <use href="#grove" transform="translate(94 296) scale(.6)"/>
+    <use href="#grove" transform="translate(129 305) scale(.42)"/>
+    <use href="#grove" transform="translate(600 254) scale(-1.6 1.6)"/>
+    <use href="#grove" transform="translate(531 281) scale(-.95 .95)"/>
+    <use href="#grove" transform="translate(488 301) scale(-.55 .55)"/>
+    <path d="M0 289Q67 300 97 310T177 326L243 339 116 341 0 349ZM600 287L531 307 478 318 430 322 383 337 497 343 600 353Z"/>
+  </g>
+  <path fill="#141b3f" d="M0 315L93 329 156 341 214 347 252 360H0ZM600 311L530 327 459 340 424 344 373 360H600Z"/>
+</svg>

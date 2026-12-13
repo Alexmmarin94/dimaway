@@ -17,7 +17,16 @@ jobs:
         with:
           persist-credentials: false
       - run: swift test
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
+        with:
+          python-version: "3.12"
       - run: bash scripts/package.sh
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
+        with:
+          name: Installer-preview
+          path: .build/Installer.png
+          include-hidden-files: true
+          if-no-files-found: error
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: DimAway-macOS
