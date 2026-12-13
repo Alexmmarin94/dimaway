@@ -24,7 +24,9 @@ Hazla delante del Mac. Apunta el brillo de cada pantalla en su menú físico y e
 | Resultado | Significado |
 | --- | --- |
 | Sin canal de brillo | DimAway no pudo asociar la pantalla con un canal de control seguro. |
-| DDC/CI sin respuesta | Hay una vía de comunicación, pero no se obtuvo respuesta de brillo. |
+| Falló el envío DDC/CI | No se pudo enviar la consulta de brillo. |
+| Falló la lectura DDC/CI | Se envió la consulta, pero falló la operación de lectura. |
+| DDC/CI sin respuesta | La lectura devolvió datos vacíos. |
 | Brillo no compatible | El monitor respondió que no admite este control. |
 | Lectura inválida | La respuesta llegó dañada o fuera de rango. |
 | Tiempo agotado o fallo de lectura | La consulta tardó demasiado o se interrumpió. |
@@ -41,13 +43,20 @@ El Mac puede recibir nombres de modelos genéricos o desactualizados. Usa la ori
 
 En el engranaje de ajustes puedes elegir por pantalla **Capa negra**, **Solo imagen** o **Brillo mínimo + negro (auto)**. Para aislar un problema, deja una pantalla en capa negra y prueba automático en la otra. Invierte la selección y repite. Los ajustes se recuerdan localmente por identificador. Si la identidad es ambigua, DimAway utiliza la capa sin escribir en el hardware.
 
-Si no hay lectura, comprueba DDC/CI en el menú físico. Cuando sea práctico, compara la misma pantalla conectada directamente al Mac y luego a través del KVM. Un adaptador puede transmitir vídeo y bloquear DDC/CI. Introducir el nombre del monitor manualmente no abre ese canal.
+Pulsa **Detectar de nuevo**. DimAway intenta hasta siete variantes de lectura, con esperas de hasta 300 ms, y recuerda durante la ejecución la que funcionó en cada monitor. Deja el cableado como está. Si existe una opción DDC/CI en el menú del monitor, comprueba que esté activa. Un adaptador puede transmitir vídeo y bloquear DDC/CI. Introducir el nombre del monitor manualmente no abre ese canal.
 
 **Restaura antes de cambiar al otro ordenador.** El brillo físico pertenece al monitor y puede afectar también a la otra entrada. Si el KVM mantiene una pantalla virtual conectada, macOS puede no avisar del cambio. Para alternar a menudo entre equipos, prueba el modo sin brillo físico.
 
 ## Chrome Remote Desktop
 
-Conecta el cliente remoto **antes** de hacer una prueba de diez segundos y mantén acceso local. Comprueba si el cliente ve la imagen y si transmite Espacio o el doble clic. El modo gamma podría dejar visible el escritorio remoto. La capa negra podría taparlo. En ambos casos intenta restaurar desde el cliente y comprueba el resultado en el Mac. Si no funciona, espera al temporizador y evita sesiones sin límite a distancia.
+El ahorro se limita al brillo mínimo verificable con señal activa. DimAway solicita que el Mac y las pantallas sigan despiertos durante el descanso. No envía órdenes de apagado ni de espera. No controla la red, Chrome Remote Desktop ni la política de bloqueo de macOS.
+
+1. Con el Mac a mano, verifica que Chrome Remote Desktop funciona en condiciones normales. Cierra la conexión remota.
+2. En DimAway, abre **Ajustes → Prueba remota · 60 s**. Cuando las pantallas estén negras, inicia una conexión nueva desde otro dispositivo.
+3. Dentro del escritorio remoto, pulsa y suelta **Espacio** o haz **doble clic**. La capa negra puede cubrir la imagen remota. Comprueba que ves el escritorio y que responde antes de que transcurra el minuto.
+4. Si no puedes conectar o no llega el gesto, espera al minuto. DimAway quita el negro automáticamente e intenta restaurar el brillo. Si lo necesitas, usa el doble clic local. Evita el descanso sin límite hasta comprobar la recuperación desde tu cliente.
+
+La prueba remota reinicia la comprobación anterior. El mensaje **Gesto recibido** solo confirma que llegó la pulsación o el doble clic. La app no distingue un gesto local de uno remoto. Si vuelve por tiempo, no se considera un gesto válido.
 
 Durante el descanso, un panel en cada pantalla recoge los clics. Puede impedir que una automatización controle el ratón del escritorio o un doble clic automatizado puede activar la restauración. Los agentes que usan capturas pueden ver la capa. Si macOS bloquea la sesión por su política de seguridad, necesitarás desbloquearla de la forma habitual.
 

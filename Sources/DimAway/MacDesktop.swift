@@ -67,12 +67,23 @@ final class MacDesktop: Desktop {
         }
     }
 
+    // Keep only successful framing hints. Always read live brightness and
+    // resolve the current bus again before touching any display.
+    private var profiles: [String: DDCProfile] = [:]
+
+    private func hardware(_ display: Display, target: Brightness? = nil) async -> BrightnessProbe {
+        guard let key = display.key else { return .noRoute }
+        let result = await Hardware.run(display, target: target, preferred: profiles[key])
+        if let profile = result.profile { profiles[key] = profile }
+        return result.probe
+    }
+
     func readBrightness(_ display: Display) async -> BrightnessProbe {
-        await Hardware.run(display)
+        await hardware(display)
     }
 
     func setBrightness(_ value: Brightness, on display: Display) async -> Brightness? {
-        (await Hardware.run(display, target: value)).value
+        (await hardware(display, target: value)).value
     }
 
     func readGamma(_ display: Display) -> Gamma? {

@@ -13,6 +13,18 @@ public protocol Desktop: AnyObject {
     func endProtection()
 }
 
+public enum SessionLength {
+    case quickTest, remoteTest, unlimited
+
+    public var limit: Duration? {
+        switch self {
+        case .quickTest: return .seconds(10)
+        case .remoteTest: return .seconds(60)
+        case .unlimited: return nil
+        }
+    }
+}
+
 public enum Mode: String, Codable, CaseIterable { case automatic, visual, overlay }
 public enum Visual { case gamma, overlay }
 public enum Phase { case idle, inspecting, starting, active, restoring, pending }
@@ -91,7 +103,7 @@ public final class Session {
         phase = .idle
     }
 
-    public func start(modes: [String: Mode], timed: Bool) async {
+    public func start(modes: [String: Mode], length: SessionLength) async {
         guard phase == .idle, load() else { return }
         guard backups.isEmpty else { await restore(); return }
         problem = nil
@@ -138,9 +150,9 @@ public final class Session {
         }
 
         // Start the deadline before the first black frame, including hardware latency.
-        if timed {
+        if let limit = length.limit {
             timer = Task { [weak self] in
-                do { try await Task.sleep(for: .seconds(10)) } catch { return }
+                do { try await Task.sleep(for: limit) } catch { return }
                 await self?.restore()
             }
         }

@@ -67,6 +67,8 @@ extension Report {
         let prefix = tr("Solo imagen · ", "Image only · ")
         switch probe {
         case .noRoute: return prefix + tr("Sin canal de brillo", "No brightness channel")
+        case .sendFailed: return prefix + tr("Falló el envío DDC/CI", "DDC/CI send failed")
+        case .readFailed: return prefix + tr("Falló la lectura DDC/CI", "DDC/CI read failed")
         case .noReply: return prefix + tr("DDC/CI sin respuesta", "No DDC/CI reply")
         case .unsupported: return prefix + tr("Brillo no compatible", "Brightness unsupported")
         case .timeout: return prefix + tr("Tiempo agotado", "Request timed out")
@@ -185,15 +187,25 @@ struct MainView: View {
 
     private var settings: some View {
         VStack(spacing: 17) {
-            Text(tr("Por defecto, DimAway intenta bajar el brillo al mínimo y lo restaura al volver. Si ves «Solo imagen», comprueba DDC/CI en el monitor. Algunos adaptadores y KVM bloquean el control del brillo.",
-                    "By default, DimAway tries minimum brightness and restores it when you return. If you see “Image only”, check DDC/CI on the monitor. Some adapters and KVMs block brightness control."))
+            Text(tr("El modo automático intenta el brillo mínimo sin apagar la señal. Si falla la lectura, solo oscurece la imagen.",
+                    "Auto tries minimum brightness while keeping video active. If the read fails, only the picture darkens."))
                 .font(.system(size: 13)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
                 Button(tr("Detectar de nuevo", "Scan again")) { model.inspect() }
                 Spacer()
-                Button(tr("Probar 10 segundos", "Test for 10 seconds")) { model.activate(timed: true) }
+                Button(tr("Probar 10 segundos", "Test for 10 seconds")) { model.activate(.quickTest) }
                     .disabled(reports.isEmpty)
+            }
+            VStack(alignment: .leading, spacing: 7) {
+                Button { model.activate(.remoteTest) } label: {
+                    Label(tr("Prueba remota · 60 s", "Remote test · 60 sec"), systemImage: "desktopcomputer")
+                        .frame(maxWidth: .infinity)
+                }
+                .disabled(reports.isEmpty)
+                Text(tr("Con el Mac a mano, inicia la prueba y conéctate desde Chrome Remote Desktop. Haz doble clic o pulsa Espacio. La imagen vuelve sola al minuto.",
+                        "Stay near your Mac. Start the test, then connect via Chrome Remote Desktop. Double-click or press Space. The picture returns after a minute."))
+                    .font(.system(size: 12)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
             }
             Button(tr("Listo", "Done")) { model.settings = false }
                 .buttonStyle(PrimaryButton())
@@ -207,9 +219,9 @@ struct MainView: View {
             : model.unlocked ? tr("Activar descanso", "Darken displays") : tr("Probar 10 segundos", "Test for 10 seconds")
         return VStack(spacing: 17) {
             Button {
-                if restore { model.wake(manual: true) }
+                if restore { model.wake() }
                 else if retry { model.inspect() }
-                else { model.activate(timed: !model.unlocked) }
+                else { model.activate(model.unlocked ? .unlimited : .quickTest) }
             } label: {
                 Label(label, systemImage: restore ? "sun.max.fill" : retry ? "arrow.clockwise"
                       : model.unlocked ? "moon.fill" : "timer")
@@ -218,12 +230,20 @@ struct MainView: View {
             VStack(spacing: 9) {
                 Label(tr("Doble clic o Espacio para volver", "Double-click or press Space to return"), systemImage: "cursorarrow.click.2")
                     .foregroundStyle(accent).font(.system(size: 13, weight: .medium))
-                Text(model.unlocked || restore
+                if let received = model.remoteGestureReceived, state == .idle {
+                    Text(received
+                        ? tr("Gesto recibido. Comprueba que ves el escritorio remoto.", "Input received. Check that you can see the remote desktop.")
+                        : tr("Sin gesto de vuelta. Repite la prueba remota en Ajustes antes de dejar el Mac solo.", "No wake input received. Retry the remote test in Settings before leaving your Mac."))
+                        .font(.system(size: 12)).foregroundStyle(received ? accent : Color.orange)
+                        .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(model.unlocked || restore
                      ? tr("El Mac sigue trabajando. DimAway no bloquea la sesión.", "Your Mac stays awake. DimAway doesn’t lock it.")
                      : tr("Prueba cualquiera de las dos opciones. Si no haces nada, la imagen vuelve en 10 segundos.",
                           "Try either option. If you do nothing, the picture returns in 10 seconds."))
                     .font(.system(size: 12)).foregroundStyle(muted).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
+                }
             }
         }
     }

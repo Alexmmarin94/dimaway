@@ -15,9 +15,21 @@ struct Hardware: Codable {
     let key: String
     let target: Brightness?
 
-    static func run(_ display: Display, target: Brightness? = nil) async -> BrightnessProbe {
-        guard let key = display.key, let executable = Bundle.main.executableURL else { return .noRoute }
-        let job = Hardware(id: display.id, key: key, target: target)
+    let preferred: DDCProfile?
+
+    struct Result: Codable {
+        let probe: BrightnessProbe
+        let profile: DDCProfile?
+
+        init(_ probe: BrightnessProbe, profile: DDCProfile? = nil) {
+            self.probe = probe
+            self.profile = profile
+        }
+    }
+
+    static func run(_ display: Display, target: Brightness?, preferred: DDCProfile?) async -> Result {
+        guard let key = display.key, let executable = Bundle.main.executableURL else { return Result(.noRoute) }
+        let job = Hardware(id: display.id, key: key, target: target, preferred: preferred)
         return await withCheckedContinuation { continuation in
             DispatchQueue.global(qos: .userInitiated).async {
                 continuation.resume(returning: job.runWorker(executable))
@@ -25,7 +37,7 @@ struct Hardware: Codable {
         }
     }
 
-    private func runWorker(_ executable: URL) -> BrightnessProbe {
+    private func runWorker(_ executable: URL) -> Result {
         let process = Process()
         process.executableURL = executable
         let pipe = Pipe()
@@ -38,12 +50,12 @@ struct Hardware: Codable {
             try process.run()
             if done.wait(timeout: .now() + 3) == .timedOut {
                 if process.isRunning { kill(process.processIdentifier, SIGKILL) }
-                return .timeout
+                return Result(.timeout)
             }
-            guard process.terminationStatus == 0 else { return .unavailable }
+            guard process.terminationStatus == 0 else { return Result(.unavailable) }
             let data = pipe.fileHandleForReading.readDataToEndOfFile()
-            return try JSONDecoder().decode(BrightnessProbe.self, from: data)
-        } catch { return .unavailable }
+            return try JSONDecoder().decode(Result.self, from: data)
+        } catch { return Result(.unavailable) }
     }
 
     private var connected: Bool {
@@ -56,22 +68,30 @@ struct Hardware: Codable {
         return .native(value)
     }
 
-    private func readDDC(_ bus: OpaquePointer) -> BrightnessProbe {
-        var failure = BrightnessProbe.noReply
-        for attempt in 0..<3 {
-            if attempt > 0 { usleep(50000) }
-            guard connected else { return .noRoute }
-            var bytes = [UInt8](repeating: 0, count: 12)
-            if DATransfer(bus, Luminance.query, 4, &bytes, Int32(attempt)) {
-                let result = Luminance.probe(bytes)
-                if result.value != nil || result == .unsupported { return result }
-                if result == .invalidReply { failure = result }
+    private func readDDC(_ bus: OpaquePointer, reader: inout DDCReader) -> BrightnessProbe {
+        var first = true
+        return reader.read { profile in
+            if !first { usleep(50000) }
+            first = false
+            guard connected else { return .disconnected }
+            for _ in 0..<(profile.repeatQuery ? 2 : 1) {
+                guard DASendLuminance(bus, profile.query, 4) else { return .sendFailed }
             }
+            usleep(profile.delayMS * 1000)
+            var reply = [UInt8](repeating: 0, count: profile.length)
+            guard DAReadReply(bus, profile.offset, &reply, UInt32(profile.length)) else { return .readFailed }
+            guard connected else { return .disconnected }
+            return .received(reply)
         }
-        return failure
     }
 
-    func perform() -> BrightnessProbe {
+    func perform() -> Result {
+        var reader = DDCReader(preferred: preferred)
+        let probe = perform(reader: &reader)
+        return Result(probe, profile: probe.value == nil ? nil : reader.preferred)
+    }
+
+    private func perform(reader: inout DDCReader) -> BrightnessProbe {
         guard connected else { return .noRoute }
         if let target, !target.valid { return .invalidReply }
         if target == nil, let level = readNative() { return .measured(level) }
@@ -86,19 +106,19 @@ struct Hardware: Codable {
 
         guard let bus = DAOpenBus(id) else { return .noRoute }
         defer { DACloseBus(bus) }
-        let before = readDDC(bus)
+        let before = readDDC(bus, reader: &reader)
         guard case .ddc(let value, let maximum) = target else { return before }
         guard case .ddc(let current, let limit) = before.value else { return before }
         guard maximum == limit else { return .invalidReply }
         if value == current { return before }
         guard connected else { return .noRoute }
-        _ = DATransfer(bus, Luminance.set(value), 6, nil, 0)
+        _ = DASendLuminance(bus, Luminance.set(value), 6)
         usleep(150000)
-        let actual = readDDC(bus)
+        let actual = readDDC(bus, reader: &reader)
         // Retry only when a valid reply confirms the previous setting.
         guard actual == before, connected else { return actual }
-        _ = DATransfer(bus, Luminance.set(value), 6, nil, 0)
+        _ = DASendLuminance(bus, Luminance.set(value), 6)
         usleep(250000)
-        return readDDC(bus)
+        return readDDC(bus, reader: &reader)
     }
 }

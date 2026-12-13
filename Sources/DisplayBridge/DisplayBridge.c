@@ -181,22 +181,20 @@ void DACloseBus(DABus *bus) {
     free(bus);
 }
 
-bool DATransfer(DABus *bus, const uint8_t *packet, uint32_t length, uint8_t *reply, int attempt) {
-    if (!bus || !packet || length != (reply ? 4 : 6) ||
-        packet[1] != (reply ? 1 : 3) || packet[2] != 0x10) return false;
+// Permit only Get/Set VCP 0x10. In particular, never request monitor power
+// changes, standby, source switching or a different service address.
+bool DASendLuminance(DABus *bus, const uint8_t *packet, uint32_t length) {
+    if (!bus || !packet || (length != 4 && length != 6) ||
+        packet[0] != (length == 4 ? 0x82 : 0x84) ||
+        packet[1] != (length == 4 ? 1 : 3) || packet[2] != 0x10) return false;
     uint8_t data[6];
     memcpy(data, packet, length);
-    // Retry reads with a longer settling time, then the 11-byte, zero-offset
-    // variant used by some bridges. Writes always use the standard checksum.
-    bool alternate = reply && attempt == 2;
-    if (alternate) data[3] ^= 0x51;
-    for (int i = 0; i < ((reply && attempt > 0) ? 2 : 1); i++) {
-        usleep(10000);
-        if (bus->send(bus->service, bus->address, 0x51, data, length) != kIOReturnSuccess)
-            return false;
-    }
-    if (!reply) return true;
-    usleep(attempt == 0 ? 50000 : 90000);
-    return bus->receive(bus->service, bus->address, alternate ? 0 : 0x51, reply,
-                        alternate ? 11 : 12) == kIOReturnSuccess;
+    usleep(10000);
+    return bus->send(bus->service, bus->address, 0x51, data, length) == kIOReturnSuccess;
+}
+
+bool DAReadReply(DABus *bus, uint32_t offset, uint8_t *reply, uint32_t length) {
+    if (!bus || !reply || (offset != 0 && offset != 0x51) ||
+        (length != 11 && length != 12)) return false;
+    return bus->receive(bus->service, bus->address, offset, reply, length) == kIOReturnSuccess;
 }

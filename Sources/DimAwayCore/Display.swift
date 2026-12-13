@@ -16,7 +16,7 @@ public struct Display: Equatable, Identifiable {
 
 public enum BrightnessProbe: Codable, Equatable {
     case measured(Brightness)
-    case noRoute, noReply, timeout, unsupported, invalidReply, unavailable
+    case noRoute, sendFailed, readFailed, noReply, timeout, unsupported, invalidReply, unavailable
 
     public var value: Brightness? {
         guard case .measured(let level) = self, level.valid else { return nil }

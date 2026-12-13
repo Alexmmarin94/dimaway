@@ -11,7 +11,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
     private var lockFD: Int32 = -1
     private var quitting = false
     private var rescanNeeded = false
-    private var timed = false
+    private var length = SessionLength.unlimited
+    @Published private(set) var remoteGestureReceived: Bool?
     private var wokeManually = false
     private var running = false
     private static let restoreNotification = Notification.Name("org.dimaway.restore")
@@ -28,6 +29,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
 
     private func resetTrial() {
         unlocked = false
+        remoteGestureReceived = nil
         UserDefaults.standard.removeObject(forKey: "doubleClickSetup")
     }
 
@@ -120,15 +122,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         Task { await session.inspect(modes: modes) }
     }
 
-    func activate(timed: Bool) {
-        guard session.phase == .idle, !running, timed || unlocked else { return }
+    func activate(_ length: SessionLength) {
+        guard session.phase == .idle, !running, length.limit != nil || unlocked else { return }
         guard desktop.displays == session.reports.map(\.display) else { inspect(); return }
-        self.timed = timed
+        self.length = length
+        remoteGestureReceived = nil
+        // A previous local success cannot stand in for a failed remote trial.
+        if length == .remoteTest { resetTrial() }
         running = true
         wokeManually = false
         settings = false
         window.miniaturize(nil)
-        Task { await session.start(modes: modes, timed: timed) }
+        Task { await session.start(modes: modes, length: length) }
     }
 
     func wake(manual: Bool = false) {
@@ -177,7 +182,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         guard session.phase == .idle || session.phase == .pending else { return }
         if running {
             running = false
-            if timed && wokeManually && session.problem == nil && !rescanNeeded {
+            let timed = length.limit != nil
+            let recovered = session.phase == .idle && session.problem == nil && !rescanNeeded
+            if length == .remoteTest && recovered {
+                // AppKit can't tell a remote event from local input.
+                remoteGestureReceived = wokeManually
+            }
+            if timed && wokeManually && recovered {
                 unlocked = true
                 if let configuration, let data = try? JSONEncoder().encode(configuration) {
                     UserDefaults.standard.set(data, forKey: "doubleClickSetup")
