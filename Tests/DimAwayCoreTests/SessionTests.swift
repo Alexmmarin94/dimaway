@@ -1,0 +1,278 @@
+import XCTest
+@testable import DimAwayCore
+
+private let wide = Display(id: 1, name: "Wide", key: "wide", portrait: false)
+private let tall = Display(id: 2, name: "Tall", key: "tall", portrait: true)
+private let original = Brightness.ddc(value: 42, maximum: 100)
+private let table = Gamma(red: [0, 0.42, 1], green: [0, 0.5, 1], blue: [0, 0.51, 1])
+
+@MainActor
+private final class FakeDesktop: Desktop {
+    var displays = [wide, tall]
+    var brightness: [String: Brightness] = ["wide": original, "tall": .native(0.7)]
+    var gamma = ["wide": table, "tall": table]
+    var panels = Set<UInt32>()
+    var overlays = Set<UInt32>()
+    var protected = false
+    var allowProtection = true
+    var allowOverlay = true
+    var ignoreGamma = false
+    var rejectRestore = false
+    var ignoreMinimum = false
+    var reads = [UInt32]()
+    var writes: [Brightness] = []
+    var onWrite: (() async -> Void)?
+    var onGamma: (() -> Void)?
+
+    func readBrightness(_ display: Display) async -> Brightness? {
+        reads.append(display.id)
+        return brightness[display.key!]
+    }
+    func setBrightness(_ value: Brightness, on display: Display) async -> Brightness? {
+        writes.append(value)
+        let isMinimum = value.matches(value.minimum)
+        if !(isMinimum ? ignoreMinimum : rejectRestore) { brightness[display.key!] = value }
+        if let callback = onWrite { onWrite = nil; await callback() }
+        return brightness[display.key!]
+    }
+
+    func readGamma(_ display: Display) -> Gamma? { gamma[display.key!] }
+    func setGamma(_ value: Gamma, on display: Display) -> Bool {
+        onGamma?()
+        if !ignoreGamma { gamma[display.key!] = value }
+        return true
+    }
+    func installPanel(_ display: Display, black: Bool) -> Bool {
+        panels.insert(display.id)
+        if black { overlays.insert(display.id) }
+        return allowOverlay
+    }
+    func beginProtection() -> Bool { protected = allowProtection; return protected }
+    func endProtection() { protected = false; overlays.removeAll(); panels.removeAll() }
+}
+
+final class SessionTests: XCTestCase {
+    private let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+    override func tearDown() { try? FileManager.default.removeItem(at: file) }
+
+    @MainActor func testLaunchAndInspectRespectSavedModesWithoutWriting() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.restore()
+        await session.inspect(modes: ["wide": .overlay])
+        XCTAssertEqual(mac.reads, [2])
+        XCTAssertEqual(session.reports.map(\.original), [nil, .native(0.7)])
+        XCTAssertTrue(mac.writes.isEmpty)
+        XCTAssertFalse(mac.protected)
+        XCTAssertEqual(session.phase, .idle)
+    }
+
+    @MainActor func testNoDisplaysAndOverlayOnly() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        mac.displays = []
+        await session.start(modes: [:], timed: false)
+        XCTAssertEqual(session.problem, .noDisplays)
+        mac.displays = [wide]
+        await session.start(modes: ["wide": .overlay], timed: false)
+        XCTAssertEqual(mac.overlays, [1])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        await session.restore()
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertTrue(mac.reads.isEmpty)
+        XCTAssertTrue(mac.writes.isEmpty)
+        XCTAssertTrue(mac.overlays.isEmpty)
+    }
+
+    @MainActor func testMixedMonitorsPersistBeforeBlackAndRestoreOnce() async throws {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        mac.onGamma = {
+            let entries = try? Journal(url: self.file).load()
+            XCTAssertEqual(entries?["wide"]?.brightness, original)
+            XCTAssertEqual(entries?["tall"]?.gamma, table)
+        }
+        await session.start(modes: [:], timed: false)
+        XCTAssertTrue(mac.protected)
+        XCTAssertEqual(mac.gamma["wide"], table.black)
+        XCTAssertEqual(mac.brightness["wide"], original.minimum)
+        XCTAssertEqual(mac.brightness["tall"], .native(0))
+        XCTAssertEqual(session.reports.map(\.minimumVerified), [true, true])
+        await session.start(modes: [:], timed: false)
+        XCTAssertEqual(mac.writes.count, 2)
+        await session.restore()
+        XCTAssertEqual(mac.brightness["wide"], original)
+        XCTAssertEqual(mac.brightness["tall"], .native(0.7))
+        XCTAssertEqual(mac.gamma["tall"], table)
+        XCTAssertFalse(mac.protected)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @MainActor func testFallbackForKVMAndIgnoredGamma() async {
+        let mac = FakeDesktop()
+        mac.brightness["wide"] = nil
+        mac.ignoreGamma = true
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: ["tall": .visual], timed: false)
+        XCTAssertEqual(mac.overlays, [1, 2])
+        XCTAssertTrue(mac.writes.isEmpty)
+        await session.restore()
+        XCTAssertTrue(mac.overlays.isEmpty)
+        XCTAssertTrue(mac.writes.isEmpty)
+    }
+
+    @MainActor func testEveryDisplayReceivesClicksAndPanelsAreRemoved() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: ["wide": .overlay], timed: true)
+        XCTAssertEqual(mac.panels, [1, 2])
+        XCTAssertEqual(mac.overlays, [1])
+        await session.restore()
+        XCTAssertTrue(mac.panels.isEmpty)
+    }
+
+    @MainActor func testIndependentOverrides() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: ["tall": .overlay], timed: false)
+        XCTAssertEqual(mac.gamma["tall"], table)
+        XCTAssertEqual(mac.overlays, [2])
+        XCTAssertEqual(mac.writes, [original.minimum])
+        await session.restore()
+        XCTAssertEqual(mac.writes.last, original)
+    }
+
+    @MainActor func testAmbiguousIdentitiesOnlyGetOverlays() async {
+        let mac = FakeDesktop()
+        mac.displays += [Display(id: 3, name: "Other", key: "wide", portrait: false),
+                         Display(id: 4, name: "Unknown", key: nil, portrait: false)]
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: [:], timed: false)
+        XCTAssertEqual(mac.overlays, [1, 3, 4])
+        XCTAssertEqual(mac.writes, [.native(0)])
+        await session.restore()
+    }
+
+    @MainActor func testNoFalseSuccessIfMonitorIgnoresWrite() async {
+        let mac = FakeDesktop()
+        mac.ignoreMinimum = true
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: [:], timed: false)
+        XCTAssertEqual(session.reports.map(\.minimumVerified), [false, false])
+        await session.restore()
+        XCTAssertEqual(session.phase, .idle)
+    }
+
+    @MainActor func testInterruptedSessionPartialRecoveryAndRenumbering() async throws {
+        let mac = FakeDesktop()
+        await Session(desktop: mac, file: file).start(modes: [:], timed: false)
+        mac.displays = [tall]
+        let restarted = Session(desktop: mac, file: file)
+        await restarted.restore()
+        XCTAssertEqual(restarted.phase, .pending)
+        XCTAssertEqual(mac.brightness["tall"], .native(0.7))
+        XCTAssertEqual(try Journal(url: file).load().count, 1)
+        await restarted.start(modes: [:], timed: false)
+        XCTAssertEqual(mac.brightness["tall"], .native(0.7))
+        mac.displays = [Display(id: 7, name: "Wide", key: "wide", portrait: false)]
+        await restarted.restore()
+        XCTAssertEqual(restarted.phase, .idle)
+        XCTAssertEqual(mac.brightness["wide"], original)
+        XCTAssertEqual(mac.gamma["wide"], table)
+    }
+
+    @MainActor func testFailedRestoreRetainsOnlyOutstandingValues() async throws {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: [:], timed: false)
+        mac.rejectRestore = true
+        await session.restore()
+        let entries = try Journal(url: file).load()
+        XCTAssertNil(entries["wide"]?.gamma)
+        XCTAssertEqual(entries["wide"]?.brightness, original)
+        XCTAssertEqual(session.problem, .recovery)
+        XCTAssertFalse(mac.protected)
+        mac.rejectRestore = false
+        await session.restore()
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertEqual(mac.brightness["wide"], original)
+    }
+
+    @MainActor func testRecoveryDuringHardwareWriteCancelsFurtherDimming() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        mac.onWrite = {
+            await session.restore()
+            XCTAssertFalse(mac.protected)
+            XCTAssertEqual(mac.gamma["wide"], table)
+        }
+        await session.start(modes: [:], timed: true)
+        XCTAssertFalse(mac.writes.contains(.native(0)))
+        XCTAssertEqual(mac.brightness["wide"], original)
+        XCTAssertEqual(session.phase, .idle)
+    }
+
+    @MainActor func testDamagedJournalBlocksChanges() async throws {
+        let damaged = Data("invalid".utf8)
+        try damaged.write(to: file)
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: [:], timed: false)
+        XCTAssertEqual(session.problem, .storage)
+        XCTAssertTrue(mac.writes.isEmpty)
+        XCTAssertEqual(try Data(contentsOf: file), damaged)
+    }
+
+    @MainActor func testBackupWriteFailureLeavesDisplaysUntouched() async throws {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file.appendingPathComponent("session.json"))
+        await session.inspect()
+        // Simulate an unavailable storage directory after the initial scan.
+        try Data().write(to: file)
+        await session.start(modes: [:], timed: true)
+        XCTAssertEqual(session.problem, .storage)
+        XCTAssertFalse(mac.protected)
+        XCTAssertEqual(mac.gamma["wide"], table)
+        XCTAssertTrue(mac.writes.isEmpty)
+    }
+
+    @MainActor func testAlreadyAtMinimumDoesNotWriteOrReplaceOriginal() async {
+        let mac = FakeDesktop()
+        mac.brightness["wide"] = original.minimum
+        mac.brightness["tall"] = .ddc(value: 101, maximum: 100)
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: [:], timed: false)
+        XCTAssertEqual(session.reports.map(\.minimumVerified), [true, nil])
+        await session.restore()
+        XCTAssertTrue(mac.writes.isEmpty)
+        XCTAssertEqual(mac.gamma["wide"], table)
+    }
+
+    @MainActor func testNoProtectionOrCoverageRollsBack() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        mac.allowProtection = false
+        await session.start(modes: [:], timed: false)
+        XCTAssertEqual(session.problem, .protection)
+        XCTAssertTrue(mac.writes.isEmpty)
+        mac.allowProtection = true
+        mac.allowOverlay = false
+        await session.start(modes: ["tall": .overlay], timed: false)
+        XCTAssertEqual(session.problem, .coverage)
+        XCTAssertEqual(mac.gamma["wide"], table)
+        XCTAssertFalse(mac.protected)
+        XCTAssertTrue(mac.overlays.isEmpty)
+    }
+
+    @MainActor func testTenSecondTrialRestoresAutomatically() async throws {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: [:], timed: true)
+        try await Task.sleep(for: .seconds(9))
+        XCTAssertEqual(session.phase, .active)
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertEqual(mac.brightness["wide"], original)
+        XCTAssertFalse(mac.protected)
+    }
+}

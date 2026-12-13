@@ -1,0 +1,218 @@
+import SwiftUI
+import DimAwayCore
+
+private let spanish = Locale.preferredLanguages.first?.hasPrefix("es") == true
+func tr(_ es: String, _ en: String) -> String { spanish ? es : en }
+
+extension Problem {
+    var message: String {
+        switch self {
+        case .storage: return tr("No se pudo leer o guardar la copia de recuperación.", "Couldn’t read or save the recovery file.")
+        case .noDisplays: return tr("No hay pantallas disponibles.", "No displays available.")
+        case .protection: return tr("No se pudo evitar el reposo del Mac.", "Couldn’t keep the Mac awake.")
+        case .coverage: return tr("No se pudieron oscurecer todas las pantallas.", "Couldn’t darken every display.")
+        case .recovery: return tr("Vuelve a conectar las pantallas a este Mac y pulsa Restaurar pantallas.", "Reconnect your displays to this Mac and click Restore displays.")
+        case .changed: return tr("Han cambiado las pantallas. Vuelve a probar.", "Displays changed. Test again.")
+        }
+    }
+}
+
+private extension Mode {
+    var label: String {
+        switch self {
+        case .automatic: return tr("Automático", "Automatic")
+        case .visual: return tr("Solo imagen", "Image only")
+        case .overlay: return tr("Capa negra", "Black overlay")
+        }
+    }
+}
+
+private extension Report {
+    var summary: String {
+        if brightnessRestored == false || gammaRestored == false {
+            return tr("Pendiente de restaurar", "Restore pending")
+        }
+        if minimumVerified == false {
+            return tr("Brillo mínimo sin confirmar", "Minimum brightness unconfirmed")
+        }
+        if minimumVerified == true {
+            return tr("Brillo mínimo verificado", "Minimum brightness verified")
+        }
+        switch original {
+        case .native(let value): return brightnessLabel(Double(value))
+        case .ddc(let value, let limit): return brightnessLabel(Double(value) / Double(limit))
+        case nil: return tr("Solo imagen · Brillo sin cambios", "Image only · Brightness unchanged")
+        }
+    }
+
+    private func brightnessLabel(_ value: Double) -> String {
+        let percent = Int((value * 100).rounded())
+        return tr("Brillo al \(percent) %", "Brightness at \(percent)%")
+    }
+}
+
+@MainActor
+struct MainView: View {
+    @ObservedObject var model: AppController
+    private var state: Phase { model.session.phase }
+    private var reports: [Report] { model.session.reports }
+    private let accent = Color(red: 0.71, green: 0.80, blue: 1)
+    private let muted = Color(red: 0.71, green: 0.73, blue: 0.83)
+    private var resting: Bool { state == .active || state == .starting }
+    private var restore: Bool { resting || state == .pending }
+    private var title: String {
+        switch state {
+        case .inspecting: return tr("Detectando pantallas…", "Detecting displays…")
+        case .starting: return tr("Preparando descanso…", "Preparing displays…")
+        case .active: return tr("Descanso activado", "Displays darkened")
+        case .restoring: return tr("Restaurando…", "Restoring…")
+        case .pending: return tr("Recuperación pendiente", "Recovery pending")
+        case .idle:
+            if reports.count == 1 { return tr("1 pantalla detectada", "1 display detected") }
+            return tr("\(reports.count) pantallas detectadas", "\(reports.count) displays detected")
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: 20) {
+            header
+            if !reports.isEmpty { displayList }
+            if let error = model.session.problem {
+                Text(error.message).foregroundStyle(.orange).multilineTextAlignment(.center)
+            }
+            if model.settings {
+                settings
+            } else {
+                actions
+            }
+        }
+        .padding(.horizontal, 24).padding(.top, 42).padding(.bottom, 24)
+        .frame(width: 398)
+        .fixedSize(horizontal: false, vertical: true)
+        .background(RadialGradient(colors: [Color.indigo.opacity(0.44), .clear],
+                                   center: UnitPoint(x: 0.5, y: 0.1), startRadius: 4, endRadius: 215))
+        .overlay(alignment: .topTrailing) {
+            Button { model.settings.toggle() } label: {
+                Image(systemName: model.settings ? "xmark.circle.fill" : "gearshape")
+                    .font(.title3).foregroundStyle(muted).padding(13)
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(model.settings ? tr("Cerrar ajustes", "Close settings") : tr("Ajustes", "Settings"))
+            .disabled(state != .idle)
+        }
+    }
+
+    private var header: some View {
+        VStack(spacing: 5) {
+            if !model.settings {
+                ZStack {
+                    ForEach(0..<8, id: \.self) { i in
+                        Circle().fill(accent.opacity(i.isMultiple(of: 3) ? 0.8 : 0.42))
+                            .frame(width: i.isMultiple(of: 3) ? 3 : 2)
+                            .offset(x: CGFloat([-61, -91, -45, 80, 52, 97, 44, -80][i]),
+                                    y: CGFloat([-10, 4, 17, 7, -16, -9, 20, -23][i]))
+                    }
+                    Image(systemName: resting ? "sun.max.fill" : "moon.stars.fill")
+                        .font(.system(size: 46, weight: .medium))
+                        .foregroundStyle(.linearGradient(colors: [.white, accent], startPoint: .top, endPoint: .bottom))
+                        .shadow(color: accent.opacity(0.45), radius: 16)
+                }.frame(height: 52).padding(.bottom, 7).accessibilityHidden(true)
+            }
+            Text(model.settings ? tr("Ajustes", "Settings") : "DimAway")
+                .font(.system(size: 27, weight: .semibold, design: .rounded))
+            Text(title).font(.system(size: 14)).foregroundStyle(muted)
+        }
+    }
+
+    private var displayList: some View {
+        ScrollView {
+            VStack(spacing: 0) {
+                ForEach(reports, id: \.display.id) { report in
+                    if report.display.id != reports.first?.display.id { Divider().padding(.horizontal, 15) }
+                    HStack(spacing: 12) {
+                        Image(systemName: report.display.portrait ? "rectangle.portrait" : "display")
+                            .font(.system(size: 19, weight: .medium)).foregroundStyle(accent)
+                            .frame(width: 36, height: 36)
+                            .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+                        VStack(alignment: .leading, spacing: 4) {
+                            Text(report.display.name).lineLimit(1).font(.system(size: 14, weight: .semibold))
+                            if model.settings {
+                                Picker(tr("Método", "Method"), selection: model.choice(for: report.display)) {
+                                    ForEach(Mode.allCases, id: \.self) { Text($0.label).tag($0) }
+                                }.labelsHidden().disabled(state != .idle || !model.configurable(report.display))
+                            } else {
+                                Text(report.summary).font(.system(size: 12)).foregroundStyle(muted)
+                            }
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(.horizontal, 15)
+                    .frame(minHeight: model.settings ? 75 : 65)
+                }
+            }
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .frame(height: min(228, CGFloat(reports.count) * (model.settings ? 76 : 66)))
+        .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 15))
+        .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.08)))
+    }
+
+    private var settings: some View {
+        VStack(spacing: 17) {
+            Text(tr("En automático, DimAway baja el brillo cuando puede. Si la pantalla no lo permite, oscurece solo la imagen.",
+                    "Automatic lowers brightness when possible. Otherwise, DimAway darkens just the image."))
+                .font(.system(size: 13)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+            Divider()
+            HStack {
+                Button(tr("Detectar de nuevo", "Scan again")) { model.inspect() }
+                Spacer()
+                Button(tr("Probar 10 segundos", "Test for 10 seconds")) { model.activate(timed: true) }
+                    .disabled(reports.isEmpty)
+            }
+            Button(tr("Listo", "Done")) { model.settings = false }
+                .buttonStyle(PrimaryButton())
+        }.disabled(state != .idle)
+    }
+
+    private var actions: some View {
+        let retry = !restore && reports.isEmpty
+        let label = restore ? tr("Restaurar pantallas", "Restore displays")
+            : retry ? tr("Detectar de nuevo", "Scan again")
+            : model.unlocked ? tr("Activar descanso", "Darken displays") : tr("Probar 10 segundos", "Test for 10 seconds")
+        return VStack(spacing: 17) {
+            Button {
+                if restore { model.wake(manual: true) }
+                else if retry { model.inspect() }
+                else { model.activate(timed: !model.unlocked) }
+            } label: {
+                Label(label, systemImage: restore ? "sun.max.fill" : retry ? "arrow.clockwise"
+                      : model.unlocked ? "moon.fill" : "timer")
+            }
+            .buttonStyle(PrimaryButton()).disabled(!restore && state != .idle)
+            VStack(spacing: 9) {
+                Label(tr("Doble clic para volver", "Double-click to return"), systemImage: "cursorarrow.click.2")
+                    .foregroundStyle(accent).font(.system(size: 13, weight: .medium))
+                Text(model.unlocked || restore
+                     ? tr("El Mac sigue trabajando. DimAway no bloquea la sesión.", "Your Mac stays awake. DimAway doesn’t lock it.")
+                     : tr("Haz doble clic en cualquier pantalla durante la prueba. Si no haces nada, la imagen vuelve en 10 segundos.",
+                          "Double-click anywhere during the test. If you do nothing, the picture returns in 10 seconds."))
+                    .font(.system(size: 12)).foregroundStyle(muted).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+    }
+}
+
+private struct PrimaryButton: ButtonStyle {
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label.font(.system(size: 15, weight: .semibold))
+            .frame(maxWidth: .infinity).frame(height: 45)
+            .foregroundStyle(Color(red: 0.06, green: 0.09, blue: 0.19))
+            .background(LinearGradient(colors: [Color(red: 0.77, green: 0.82, blue: 1),
+                                                 Color(red: 0.63, green: 0.79, blue: 1)],
+                                       startPoint: .leading, endPoint: .trailing),
+                        in: RoundedRectangle(cornerRadius: 13))
+            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
+    }
+}

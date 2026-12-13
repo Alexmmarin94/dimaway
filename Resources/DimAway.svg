@@ -1,0 +1,19 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1024" height="1024" viewBox="0 0 1024 1024">
+  <defs>
+    <linearGradient id="sky" x2="0.22" y2="1">
+      <stop stop-color="#343667"/><stop offset="1" stop-color="#0b1025"/>
+    </linearGradient>
+    <linearGradient id="moon" x2=".42" y2="1">
+      <stop stop-color="#ffffff"/><stop offset="1" stop-color="#9bafff"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#7d83ff" stop-opacity=".5"/><stop offset="1" stop-color="#7d83ff" stop-opacity="0"/>
+    </radialGradient>
+    <path id="spark" d="M0 -70Q6 -8 60 0Q6 8 0 70Q-6 8 -60 0Q-6 -8 0 -70Z" fill="#ffffff"/>
+  </defs>
+  <rect x="100" y="100" width="824" height="824" rx="190" fill="url(#sky)" stroke="#464d81" stroke-width="4"/>
+  <circle cx="512" cy="485" r="380" fill="url(#glow)"/>
+  <path d="M456 250C403 252 245 340 245 512C245 669 366 784 516 784C650 784 743 691 774 610Q779 587 755 593C552 655 382 476 471 272Q480 246 456 250Z" fill="url(#moon)"/>
+  <use href="#spark" transform="translate(636 375) scale(1.45)"/>
+  <use href="#spark" transform="translate(761 254) scale(.57)"/>
+</svg>
