@@ -3,7 +3,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 bash scripts/build.sh
 app="$PWD/.build/DimAway.app"
-lipo -verify_arch arm64 "$app/Contents/MacOS/DimAway"
+lipo "$app/Contents/MacOS/DimAway" -verify_arch arm64
 stage="$(mktemp -d "$PWD/.build/dmg.XXXXXXXX")"
 ditto "$app" "$stage/DimAway.app"
 ln -s /Applications "$stage/Applications"
@@ -16,3 +16,12 @@ codesign --verify --strict "$mount/DimAway.app"
 test -x "$mount/DimAway.app/Contents/MacOS/DimAway"
 test "$(readlink "$mount/Applications")" = /Applications
 shasum -a 256 .build/DimAway.dmg
+if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
+    # Smoke-test the mounted application in a fresh runner without darkening it.
+    "$mount/DimAway.app/Contents/MacOS/DimAway" &
+    pid=$!
+    sleep 5
+    kill -0 "$pid"
+    kill -TERM "$pid"
+    wait "$pid" || test "$?" = 143
+fi
