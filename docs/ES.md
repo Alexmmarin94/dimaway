@@ -20,16 +20,29 @@ Si vas a actualizar, sal de DimAway y acepta reemplazar la versión anterior al 
 
 ## Uso diario con Acceso remoto
 
-Abre DimAway. La aplicación detecta las pantallas y elige un método para cada una. Por defecto intenta reducir el brillo al mínimo en cada monitor identificado. El ajuste se llama **Brillo mínimo + negro (auto)**. La app respeta los cambios que hayas guardado. Tras la primera prueba, pulsa **Activar descanso**. Para recuperar la imagen pulsa y suelta **Espacio** o haz **doble clic en cualquier pantalla**. Basta con una de las dos acciones.
+Abre DimAway. La aplicación detecta las pantallas y elige un método para cada una. Por defecto intenta reducir el brillo al mínimo en cada monitor identificado. El ajuste se llama **Brillo mínimo + negro (auto)**. La app respeta los cambios que hayas guardado. En la ventana principal tienes juntos **Probar 10 segundos** y **Activar descanso**. Este último se habilita cuando vuelves manualmente durante una prueba. Para recuperar la imagen pulsa y suelta **Espacio** o haz **doble clic en cualquier pantalla**. Basta con una de las dos acciones.
 
 ## Primera prueba
 
 Hazla delante del Mac. Apunta el brillo de cada pantalla en su menú físico y evita cambiar de entrada durante la prueba. Si usas un KVM, mantén seleccionado el Mac.
 
 1. Abre DimAway. La primera detección consulta el brillo. Un valor como **Brillo al 42%** indica que se ha podido leer el monitor. La escritura se comprueba después. Si ves **Solo imagen**, la app dejará el brillo físico sin cambios.
-2. Pulsa **Probar 10 segundos** y espera sin pulsar Espacio ni hacer doble clic. El temporizador empieza antes del primer cambio visual. Al vencer, DimAway quita el negro e intenta recuperar el brillo de cada pantalla. Las comunicaciones físicas pueden tardar unos segundos más.
+2. Pulsa **Probar 10 segundos** y espera sin pulsar Espacio ni hacer doble clic. DimAway cubre primero todas las pantallas con una capa negra opaca. Entonces empieza la cuenta de diez segundos y se consulta el brillo. Si alguna consulta tarda o falla, la capa sigue puesta. Al vencer, DimAway quita el negro e intenta recuperar el brillo de cada pantalla. Las comunicaciones físicas pueden tardar unos segundos más.
 3. Revisa las filas y el menú físico. Una secuencia como **Brillo 42% → 0% → 42%** confirma el nivel inicial, el mínimo y la restauración según las lecturas del monitor. **Brillo sin cambios · 42%** indica que el monitor sigue devolviendo el valor original. **Brillo mínimo sin confirmar** puede significar que limita el mínimo, que ignora la escritura o que falló la consulta. Comprueba también que el brillo vuelve al valor anotado.
-4. Repite la prueba y pulsa **Espacio** o haz **doble clic** antes de que transcurran los diez segundos. Si la recuperación manual termina bien, verás **Activar descanso**. Este botón mantiene el modo activo hasta que lo restaures o cambie la configuración de pantallas. DimAway recuerda el resultado al volver a abrirse si identifica las mismas pantallas y ajustes. Los cambios de método o de pantallas requieren otra prueba. Puedes repetirla en **Ajustes → Probar → Prueba rápida · 10 s**.
+4. Repite la prueba y pulsa **Espacio** o haz **doble clic** antes de que transcurran los diez segundos. Si la recuperación manual termina bien, se habilitará **Activar descanso**. Este botón mantiene el modo activo hasta que lo restaures o cambie la configuración de pantallas. DimAway recuerda el resultado al volver a abrirse si identifica las mismas pantallas y ajustes. Los cambios de método o de pantallas requieren otra prueba. Puedes repetirla en la misma ventana con **Probar 10 segundos**, sin cambiar de modo.
+
+## Por qué dos pantallas pueden verse distintas
+
+Pasa el cursor por **ⓘ** para leer un resumen o pulsa el icono para ver el diagnóstico y la limitación. Desde la ficha puedes abrir **Ajustes de pantalla** si la app ha podido identificar ese monitor de forma única. El color naranja indica que alguna operación ha fallado o ha quedado sin confirmar.
+
+El Mac puede enviar vídeo y reconocer el modelo sin conseguir enviar órdenes de brillo. El brillo físico de un monitor externo se controla por un canal llamado DDC/CI. Cada conexión puede dar un resultado distinto, incluso con el mismo conmutador. Estos ejemplos describen las lecturas de una instalación concreta.
+
+| Pantalla y lectura | Qué significa y qué hacer |
+| --- | --- |
+| **MSI MP273A** · Brillo 59% → 0% → 59% | El monitor confirmó los tres valores. DimAway pudo bajar la retroiluminación y restaurarla. Mantén **Brillo mínimo + negro (auto)**. |
+| **Samsung C27F390** · Solo imagen · Brillo sin cambios · ⓘ Falló el envío DDC/CI | El Mac detectó el monitor, pero falló el envío de la consulta. Sin conocer el valor que debería restaurar, DimAway deja intacto el brillo. En un LCD la luz puede atravesar los píxeles negros y hacer que parezcan grises. Si **HDMI alternativo** también falla, elige **Capa negra** solo en esa pantalla para evitar consultas innecesarias. |
+
+Si al poner el brillo a cero desde el menú del propio Samsung desaparece el gris, la retroiluminación explica la diferencia. **Capa negra** conserva el nivel que elijas en el monitor. La app no puede automatizar ese ajuste mientras falle la comunicación. El mensaje de envío por sí solo no permite distinguir entre un problema del puerto, del adaptador, del conmutador o del monitor, ni implica que todos los C27F390 tengan esa limitación.
 
 ## Resultados de la detección
 
@@ -57,7 +70,7 @@ En el engranaje de ajustes puedes elegir por pantalla **Capa negra**, **Solo ima
 
 Pulsa **Detectar de nuevo**. DimAway intenta hasta siete variantes de lectura, con esperas de hasta 300 ms, y recuerda durante la ejecución la que funcionó en cada monitor. Deja el cableado como está. Si existe una opción DDC/CI en el menú del monitor, comprueba que esté activa. Un adaptador puede transmitir vídeo y bloquear DDC/CI. Introducir el nombre del monitor manualmente no abre ese canal.
 
-Si aparece **Falló el envío DDC/CI**, selecciona **HDMI alternativo (experimental)** solo para la pantalla afectada. DimAway prueba otra dirección DDC del mismo servicio y exige dos lecturas válidas e iguales. Si aparece un porcentaje, haz una prueba rápida y verifica los tres niveles. Si falla, vuelve al modo automático. La compatibilidad depende del monitor, el puente HDMI y el conmutador.
+Si aparece **Falló el envío DDC/CI**, selecciona **HDMI alternativo (experimental)** solo para la pantalla afectada. DimAway prueba otra dirección DDC del mismo servicio y exige dos lecturas válidas e iguales. Si aparece un porcentaje, haz una prueba rápida y verifica los tres niveles. Si falla, puedes usar **Capa negra** para evitar nuevas consultas. Vuelve al modo automático si quieres repetir la detección del brillo. La compatibilidad depende del monitor, el puente HDMI y el conmutador.
 
 **Restaura antes de cambiar al otro ordenador.** El brillo físico pertenece al monitor y puede afectar también a la otra entrada. Si el KVM mantiene una pantalla virtual conectada, macOS puede no avisar del cambio. Para alternar a menudo entre equipos, prueba el modo sin brillo físico.
 

@@ -1,19 +1,18 @@
-## DimAway 0.1.3 · Mac con chip de Apple y macOS 14 o posterior
+## DimAway 0.1.4 · Mac con chip de Apple y macOS 14 o posterior
 
-Descarga **DimAway.dmg**, sal de la versión anterior y arrastra **DimAway** a **Aplicaciones**. Acepta **Reemplazar** si lo solicita el Finder.
+Sal de la versión anterior, abre **DimAway.dmg** y arrastra **DimAway** a **Aplicaciones**. Acepta **Reemplazar** si lo solicita el Finder.
 
-### Dos modos en la ventana principal
+### Acceso remoto
 
-- **Acceso remoto** se selecciona al abrir la app. Conserva la señal de vídeo e intenta reducir el brillo de cada pantalla. Para volver, pulsa Espacio o haz doble clic.
-- **Ahorro máximo** pide a macOS el reposo de todas las pantallas mientras mantiene el Mac despierto. Funciona independientemente del control de brillo. Primero ofrece una prueba de 20 segundos con solicitud de reactivación automática. Cuando macOS confirma el ciclo, puedes iniciar el reposo hasta pulsar una tecla o mover el ratón.
+- **Probar 10 segundos** y **Activar descanso** están juntos en la ventana principal. La app cubre todas las pantallas de negro antes de consultar el brillo. El temporizador empieza con las capas colocadas. La ventana ya no se minimiza.
+- Pulsa **Espacio** o haz **doble clic** durante la prueba para habilitar el descanso sin límite. Si no haces nada, la imagen vuelve sola. El brillo físico puede tardar unos segundos más en recuperarse.
+- Pasa el cursor por **ⓘ** o pulsa el icono de cada monitor para ver qué ha funcionado, qué limitación tiene y cómo cambiar su método. [Ejemplo del Samsung C27F390 y el MSI MP273A](https://github.com/Alexmmarin94/dimaway/blob/main/docs/ES.md#por-qué-dos-pantallas-pueden-verse-distintas).
 
-**Prueba Ahorro máximo solo si tienes acceso físico al Mac.** Chrome Remote Desktop puede dejar de conectar y macOS puede pedir la contraseña. Una confirmación del sistema no mide el consumo ni garantiza que cada monitor esté apagado.
+Si falla el envío DDC/CI, DimAway deja intacto el brillo físico de esa pantalla. Si también falla **HDMI alternativo**, **Capa negra** permite omitir las consultas. La luz del panel puede seguir siendo visible.
 
-### Si falla el envío DDC/CI
+La capa puede verse también en Chrome Remote Desktop. Comprueba que puedes volver con Espacio o doble clic desde una conexión nueva mediante **Ajustes → Probar → Prueba remota · 60 s** antes de dejar el Mac solo.
 
-En **Acceso remoto → Ajustes**, selecciona **HDMI alternativo (experimental)** únicamente en el monitor afectado. La app consulta otra dirección de control en la misma conexión. Exige dos lecturas coincidentes antes de intentar modificar el brillo. Si aparece un porcentaje, usa **Probar → Prueba rápida · 10 s**. Si persiste el error, el modo remoto solo oscurece la imagen de esa pantalla.
-
-El menú **Probar** reúne las pruebas de 10 y 60 segundos. [Guía de uso](https://github.com/Alexmmarin94/dimaway/blob/main/docs/ES.md).
+**Ahorro máximo** mantiene su prueba de reposo de 20 segundos. Úsalo solo con el Mac a mano. Chrome Remote Desktop puede perder acceso y macOS puede pedir la contraseña.
 
 Esta versión tiene firma local y aún no está notarizada. Si macOS la bloquea y confías en la descarga, busca **Abrir igualmente** en **Ajustes del Sistema → Privacidad y seguridad** tras intentar abrirla. [Guía de Apple](https://support.apple.com/es-es/102445).
 
@@ -21,5 +20,7 @@ Esta versión tiene firma local y aún no está notarizada. Si macOS la bloquea 
 
 Quit DimAway, open **DimAway.dmg** and replace the copy in **Applications**. Requires Apple Silicon and macOS 14 or newer. This preview is ad hoc signed and not notarized.
 
-- **Remote access** keeps video active. For a display showing **DDC/CI send failed**, try **Settings → Alternate HDMI (experimental)** on that display only. Look for a brightness percentage and use **Test → Quick test · 10 sec**. Press Space or double-click to return.
-- **Max savings** requests macOS display sleep for all screens and prevents idle system sleep. Test locally for 20 seconds first. After a confirmed cycle, select **Sleep displays** to sleep until keyboard or mouse activity. **Remote access may fail and macOS may lock.** Stay near your Mac when using this mode.
+- **Remote access** puts **Test for 10 seconds** next to **Darken displays**. Both cover every screen before checking brightness. Press Space or double-click during the test to enable unlimited use. The timer restores the picture automatically if you wait.
+- Hover over or click **ⓘ** to understand the result and change settings for that display. If the brightness request fails even with **Alternate HDMI**, choose **Black overlay** to skip it. The backlight can still glow.
+- The overlay may be visible remotely. Check a fresh Chrome Remote Desktop connection using **Settings → Test → Remote test · 60 sec** while near the Mac.
+- **Max savings** still requests display sleep. Stay near the Mac as remote access can fail and macOS can lock.
