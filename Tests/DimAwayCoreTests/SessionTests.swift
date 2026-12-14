@@ -23,6 +23,7 @@ private final class FakeDesktop: Desktop {
     var alternateWrites = [UInt32]()
     var reads = [UInt32]()
     var writes: [Brightness] = []
+    var onRead: (() async -> Void)?
     var onWrite: (() async -> Void)?
     var onGamma: (() -> Void)?
 
@@ -30,6 +31,7 @@ private final class FakeDesktop: Desktop {
     func readBrightness(_ display: Display, alternate: Bool) async -> BrightnessProbe {
         if alternate { alternateReads.append(display.id) }
         reads.append(display.id)
+        if let callback = onRead { onRead = nil; await callback() }
         return brightness[display.key!].map(BrightnessProbe.measured) ?? missing
     }
     func setBrightness(_ value: Brightness, on display: Display, alternate: Bool) async -> Brightness? {
@@ -47,9 +49,9 @@ private final class FakeDesktop: Desktop {
         if !ignoreGamma { gamma[display.key!] = value }
         return true
     }
-    func installPanel(_ display: Display, black: Bool) -> Bool {
+    func installBlackPanel(_ display: Display) -> Bool {
         panels.insert(display.id)
-        if black { overlays.insert(display.id) }
+        overlays.insert(display.id)
         return allowOverlay
     }
     func beginProtection() -> Bool { protected = allowProtection; return protected }
@@ -150,7 +152,7 @@ final class SessionTests: XCTestCase {
         let session = Session(desktop: mac, file: file)
         await session.start(modes: ["wide": .overlay], length: .quickTest)
         XCTAssertEqual(mac.panels, [1, 2])
-        XCTAssertEqual(mac.overlays, [1])
+        XCTAssertEqual(mac.overlays, [1, 2])
         await session.restore()
         XCTAssertTrue(mac.panels.isEmpty)
     }
@@ -160,7 +162,7 @@ final class SessionTests: XCTestCase {
         let session = Session(desktop: mac, file: file)
         await session.start(modes: ["tall": .overlay], length: .unlimited)
         XCTAssertEqual(mac.gamma["tall"], table)
-        XCTAssertEqual(mac.overlays, [2])
+        XCTAssertEqual(mac.overlays, [1, 2])
         XCTAssertEqual(mac.writes, [original.minimum])
         await session.restore()
         XCTAssertEqual(mac.writes.last, original)
@@ -172,7 +174,7 @@ final class SessionTests: XCTestCase {
                          Display(id: 4, name: "Unknown", key: nil, portrait: false)]
         let session = Session(desktop: mac, file: file)
         await session.start(modes: [:], length: .unlimited)
-        XCTAssertEqual(mac.overlays, [1, 3, 4])
+        XCTAssertEqual(mac.overlays, [1, 2, 3, 4])
         XCTAssertEqual(mac.writes, [.native(0)])
         await session.restore()
     }
@@ -339,11 +341,69 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(mac.gamma["wide"], table)
     }
 
+    @MainActor func testColdStartCoversBothScreensBeforeDDCAndRepeatsWithoutModeChanges() async {
+        let mac = FakeDesktop()
+        mac.brightness["wide"] = nil
+        mac.missing = .sendFailed
+        mac.brightness["tall"] = .ddc(value: 59, maximum: 100)
+        let session = Session(desktop: mac, file: file)
+        await session.inspect()
+        for length in [SessionLength.quickTest, .unlimited, .quickTest] {
+            mac.onRead = {
+                XCTAssertTrue(session.isCovered)
+                XCTAssertEqual(mac.overlays, [1, 2])
+                XCTAssertEqual(mac.writes, [])
+            }
+            await session.start(modes: [:], length: length)
+            XCTAssertEqual(session.phase, .active)
+            XCTAssertEqual(mac.overlays, [1, 2])
+            XCTAssertEqual(session.reports.map(\.visual), [.gamma, .gamma])
+            XCTAssertEqual(session.reports[0].probe, .sendFailed)
+            XCTAssertEqual(mac.writes, [.ddc(value: 0, maximum: 100)])
+            await session.restore()
+            XCTAssertFalse(session.isCovered)
+            XCTAssertTrue(mac.overlays.isEmpty)
+            XCTAssertEqual(mac.writes.last, .ddc(value: 59, maximum: 100))
+            XCTAssertEqual(session.reports[1].brightnessRestored, true)
+            mac.writes = []
+            mac.onRead = nil
+        }
+    }
+
+    @MainActor func testWakeDuringFirstQueryRemovesBlackWithoutWritingOrLosingScan() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.inspect()
+        mac.onRead = {
+            XCTAssertTrue(session.isCovered)
+            await session.restore()
+            XCTAssertFalse(session.isCovered)
+            XCTAssertTrue(mac.overlays.isEmpty)
+        }
+        await session.start(modes: [:], length: .quickTest)
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertTrue(mac.writes.isEmpty)
+        XCTAssertEqual(session.reports.first?.original, original)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @MainActor func testLayoutChangeDuringProbeRollsBackCoverage() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        mac.onRead = { mac.displays = [wide] }
+        await session.start(modes: [:], length: .quickTest)
+        XCTAssertEqual(session.problem, .changed)
+        XCTAssertFalse(mac.protected)
+        XCTAssertTrue(mac.overlays.isEmpty)
+        XCTAssertTrue(mac.writes.isEmpty)
+    }
+
     @MainActor func testTenSecondTrialRestoresAutomatically() async throws {
         let mac = FakeDesktop()
         let session = Session(desktop: mac, file: file)
         await session.start(modes: [:], length: .quickTest)
         try await Task.sleep(for: .seconds(9))
+        XCTAssertEqual(mac.overlays, [1, 2])
         XCTAssertEqual(session.phase, .active)
         try await Task.sleep(for: .seconds(2))
         XCTAssertEqual(session.phase, .idle)

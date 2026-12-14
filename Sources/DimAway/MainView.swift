@@ -126,7 +126,7 @@ struct MainView: View {
         .background(RadialGradient(colors: [Color.indigo.opacity(0.44), .clear],
                                    center: UnitPoint(x: 0.5, y: 0.1), startRadius: 4, endRadius: 215))
         .overlay(alignment: .topTrailing) {
-            Button { model.settings.toggle(); model.maxSavings = false } label: {
+            Button { selectedDisplay = nil; model.settings.toggle(); model.maxSavings = false } label: {
                 Image(systemName: model.settings ? "xmark.circle.fill" : "gearshape")
                     .font(.title3).foregroundStyle(muted).padding(13)
             }
@@ -252,43 +252,70 @@ struct MainView: View {
         }
     }
 
+    @State private var selectedDisplay: UInt32?
+
     private var displayList: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                ForEach(reports, id: \.display.id) { report in
-                    if report.display.id != reports.first?.display.id { Divider().padding(.horizontal, 15) }
-                    HStack(spacing: 12) {
-                        Image(systemName: report.display.portrait ? "rectangle.portrait" : "display")
-                            .font(.system(size: 19, weight: .medium)).foregroundStyle(accent)
-                            .frame(width: 36, height: 36)
-                            .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(report.display.name).lineLimit(1).font(.system(size: 14, weight: .semibold))
-                            if model.settings {
-                                Picker(tr("Método", "Method"), selection: model.choice(for: report.display)) {
-                                    ForEach(Mode.allCases, id: \.self) { Text($0.label).tag($0) }
-                                }.labelsHidden().disabled(state != .idle || !model.configurable(report.display))
-                            }
-                            Text(report.summary).font(.system(size: 12)).foregroundStyle(muted)
-                                .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+        Group {
+            if reports.count <= 2 {
+                rows
+            } else {
+                ScrollViewReader { reader in
+                    ScrollView { rows }
+                        .frame(height: 228)
+                        .onChange(of: selectedDisplay) { _, id in
+                            if let id { reader.scrollTo(id, anchor: .center) }
                         }
-                        Spacer(minLength: 0)
-                    }
-                    .padding(.horizontal, 15)
-                    .frame(minHeight: model.settings ? 95 : 65)
                 }
             }
         }
-        .scrollBounceBehavior(.basedOnSize)
-        .frame(height: min(228, CGFloat(reports.count) * (model.settings ? 96 : 66)))
         .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 15))
         .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.08)))
     }
 
+    private var rows: some View {
+        VStack(spacing: 0) {
+            ForEach(reports, id: \.display.id) { report in
+                if report.display.id != reports.first?.display.id { Divider().padding(.horizontal, 15) }
+                displayRow(report).id(report.display.id)
+            }
+        }
+    }
+
+    private func displayRow(_ report: Report) -> some View {
+        let display = report.display
+        let choice = model.choice(for: display)
+        let info = DisplayInfo(report: report, mode: choice.wrappedValue)
+        let selected = model.settings && selectedDisplay == display.id
+        return HStack(spacing: 10) {
+            Image(systemName: display.portrait ? "rectangle.portrait" : "display")
+                .font(.system(size: 19, weight: .medium)).foregroundStyle(accent)
+                .frame(width: 36, height: 36)
+                .background(accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 10))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(display.name).lineLimit(1).font(.system(size: 14, weight: .semibold))
+                if model.settings {
+                    Picker(tr("Método", "Method"), selection: choice) {
+                        ForEach(Mode.allCases, id: \.self) { Text($0.label).tag($0) }
+                    }.labelsHidden().disabled(state != .idle || !model.configurable(display))
+                }
+                Text(info.headline).font(.system(size: 12)).foregroundStyle(muted)
+                    .lineLimit(2).fixedSize(horizontal: false, vertical: true)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            DisplayInfoButton(info: info, canConfigure: !model.settings && model.configurable(display) && state == .idle) {
+                selectedDisplay = display.id
+                model.settings = true
+            }
+        }
+        .padding(.leading, 14).padding(.trailing, 10)
+        .frame(minHeight: model.settings ? 96 : 67)
+        .background(selected ? accent.opacity(0.09) : .clear, in: RoundedRectangle(cornerRadius: 12))
+    }
+
     private var settings: some View {
         VStack(spacing: 17) {
-            Text(tr("Si falla el envío DDC/CI, prueba HDMI alternativo solo en ese monitor. La señal de vídeo sigue activa.",
-                    "If DDC/CI send fails, try Alternate HDMI on that display only. Video stays active."))
+            Text(tr("Pulsa ⓘ para ver qué puede controlar DimAway. Si la pantalla conserva el brillo, puedes elegir Capa negra para omitir las consultas.",
+                    "Click ⓘ for details about each display. If brightness stays unchanged, Black overlay skips brightness checks."))
                 .font(.system(size: 13)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
@@ -306,21 +333,36 @@ struct MainView: View {
         }.disabled(state != .idle)
     }
 
-    private var actions: some View {
-        let retry = !restore && reports.isEmpty
-        let label = restore ? tr("Restaurar pantallas", "Restore displays")
-            : retry ? tr("Detectar de nuevo", "Scan again")
-            : model.unlocked ? tr("Activar descanso", "Darken displays") : tr("Probar 10 segundos", "Test for 10 seconds")
-        return VStack(spacing: 17) {
-            Button {
-                if restore { model.wake() }
-                else if retry { model.inspect() }
-                else { model.activate(model.unlocked ? .unlimited : .quickTest) }
-            } label: {
-                Label(label, systemImage: restore ? "sun.max.fill" : retry ? "arrow.clockwise"
-                      : model.unlocked ? "moon.fill" : "timer")
+    private var remoteButtons: some View {
+        HStack(spacing: 10) {
+            Button { model.activate(.quickTest) } label: {
+                Label(tr("Probar 10 segundos", "Test for 10 seconds"), systemImage: "timer")
             }
-            .buttonStyle(PrimaryButton()).disabled(!restore && state != .idle)
+            .buttonStyle(RemoteButton(primary: !model.unlocked))
+            .accessibilityIdentifier("quickTest")
+            Button { model.activate(.unlimited) } label: {
+                Label(tr("Activar descanso", "Darken displays"), systemImage: "moon.fill")
+            }
+            .buttonStyle(RemoteButton(primary: model.unlocked))
+            .accessibilityIdentifier("darkenDisplays")
+            .disabled(!model.unlocked)
+        }
+        .disabled(state != .idle)
+    }
+
+    private var actions: some View {
+        VStack(spacing: 17) {
+            if restore {
+                Button { model.wake() } label: {
+                    Label(tr("Restaurar pantallas", "Restore displays"), systemImage: "sun.max.fill")
+                }.buttonStyle(PrimaryButton())
+            } else if reports.isEmpty {
+                Button { model.inspect() } label: {
+                    Label(tr("Detectar de nuevo", "Scan again"), systemImage: "arrow.clockwise")
+                }.buttonStyle(PrimaryButton()).disabled(state != .idle)
+            } else {
+                remoteButtons
+            }
             VStack(spacing: 9) {
                 Label(tr("Doble clic o Espacio para volver", "Double-click or press Space to return"), systemImage: "cursorarrow.click.2")
                     .foregroundStyle(accent).font(.system(size: 13, weight: .medium))
@@ -333,13 +375,31 @@ struct MainView: View {
                 } else {
                     Text(model.unlocked || restore
                      ? tr("El Mac sigue trabajando. DimAway no bloquea la sesión.", "Your Mac stays awake. DimAway doesn’t lock it.")
-                     : tr("Prueba cualquiera de las dos opciones. Si no haces nada, la imagen vuelve en 10 segundos.",
-                          "Try either option. If you do nothing, the picture returns in 10 seconds."))
+                     : tr("Para habilitar Activar descanso, vuelve con Espacio o doble clic durante la prueba. Si esperas, la imagen vuelve sola.",
+                          "To enable Darken displays, press Space or double-click during the test. Otherwise the picture returns automatically."))
                     .font(.system(size: 12)).foregroundStyle(muted).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 }
             }
         }
+    }
+}
+
+private struct RemoteButton: ButtonStyle {
+    let primary: Bool
+    @Environment(\.isEnabled) private var enabled
+    func makeBody(configuration: Configuration) -> some View {
+        let accent = Color(red: 0.73, green: 0.82, blue: 1)
+        return configuration.label
+            .font(.system(size: 13, weight: .semibold))
+            .lineLimit(1).minimumScaleFactor(0.85)
+            .foregroundStyle(primary ? Color(red: 0.06, green: 0.09, blue: 0.19) : accent)
+            .padding(.horizontal, 5)
+            .frame(maxWidth: .infinity, minHeight: 45)
+            .background(primary ? accent : accent.opacity(0.09), in: RoundedRectangle(cornerRadius: 13))
+            .overlay(RoundedRectangle(cornerRadius: 13).stroke(accent.opacity(primary ? 0 : 0.25)))
+            .contentShape(Rectangle())
+            .opacity(enabled ? (configuration.isPressed ? 0.8 : 1) : 0.5)
     }
 }
 

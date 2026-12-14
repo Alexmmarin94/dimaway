@@ -8,6 +8,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
     let displaySleep = DisplaySleep(power: MacDisplayPower())
     @Published var maxSavings = false
     private var sleepScreens: [Display] = []
+    private var knownLayout: [ScreenLayout]?
     private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
         .appendingPathComponent("DimAway", isDirectory: true)
     private var window: NSWindow!
@@ -101,6 +102,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         session.changed = { [weak self] in self?.sessionChanged() }
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(remoteRestore),
             name: Self.restoreNotification, object: nil)
+        knownLayout = desktop.layout
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         Task {
@@ -163,14 +165,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         running = true
         wokeManually = false
         settings = false
-        window.miniaturize(nil)
+        knownLayout = desktop.layout
         Task { await session.start(modes: modes, length: length) }
     }
 
     func wake(manual: Bool = false) {
         if displaySleep.busy { displaySleep.cancel(); return }
-        if manual, running, session.phase == .active || session.phase == .starting,
-           session.reports.contains(where: { $0.visual != nil }) { wokeManually = true }
+        if manual, running, session.isCovered { wokeManually = true }
         Task { await session.restore() }
     }
 
@@ -195,6 +196,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
             guard desktop.displays != sleepScreens else { return }
             displaySleep.cancel()
         }
+        // Color changes can post this notification as well. Only a genuine
+        // change to screen identity, geometry or scale should abort a blackout.
+        let layout = desktop.layout
+        if layout == knownLayout { return }
+        knownLayout = layout
         if desktop.displays != sleepScreens { displaySleep.reset() }
         // A KVM switch can remove displays or recycle their display IDs. End
         // the session instead of applying old settings to a new topology.

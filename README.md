@@ -28,20 +28,25 @@ This creates a locally signed `.build/DimAway.app`. Copy it to Applications if d
 ## Test Remote access
 
 1. Check the detected displays. The initial scan reads brightness without changing it. Enable DDC/CI in your monitor's own menu if supported. Keep your KVM on this computer.
-2. Select **Test for 10 seconds**. Let the timer restore the desktop, then check the results on each row. Hardware restoration can take a little longer. Confirm the original brightness in the monitor menu.
-3. Repeat and **press Space** or **double-click anywhere on either display** during the blackout. This enables **Darken displays** for the current setup. DimAway remembers a successful trial on relaunch when displays are uniquely identified and their settings match. To repeat a trial, open Settings.
+2. Select **Test for 10 seconds** beside **Darken displays**. Both actions first cover all screens with opaque black panels. The timer starts once those panels are in place, before any potentially slow brightness requests. Let the timer restore the desktop, then check the results on each row. Hardware restoration can take a little longer. Confirm the original brightness in the monitor menu.
+3. Repeat and **press Space** or **double-click anywhere on either display** during the blackout. This enables **Darken displays** for the current setup. DimAway remembers a successful trial on relaunch when displays are uniquely identified and their settings match. The 10-second test remains available on the main screen.
 4. With the Mac nearby, select **Settings → Test → Remote test · 60 sec**. Connect via Chrome Remote Desktop **after** the screens darken. Press Space or double-click inside the remote session, even if it is black. Confirm that you can see and control the desktop before the minute expires. The timer restores the picture if input fails. DimAway cannot distinguish local and remote input. Do not rely on unattended access until you have tested a fresh connection.
 
 ## Choose a method for each display
 
 | Mode | Output | Hardware brightness |
 | --- | --- | --- |
-| Minimum brightness + black (auto, default) | Zero RGB transfer tables with an overlay fallback | Tries native brightness on Apple panels, then DDC/CI on eligible external Apple Silicon routes. Requires a valid initial reading. |
+| Minimum brightness + black (auto, default) | Black overlay plus zero RGB transfer tables when available | Tries native brightness on Apple panels, then DDC/CI on eligible external Apple Silicon routes. Requires a valid initial reading. |
 | Alternate HDMI (experimental) | Same as automatic | Tries the alternate DDC address on the same display service. Requires two matching readings. Use only on a display with a failed send. |
-| Image only | Zero transfer tables, otherwise overlay | Unchanged |
+| Image only | Black overlay plus zero RGB transfer tables when available | Unchanged |
 | Black overlay | Black, nonactivating window across Spaces | Unchanged |
 
-A result like **Brightness 65% → 0% → 65%** shows the confirmed initial, minimum and restored levels. **Image only** leaves hardware brightness alone. Check DDC/CI in the monitor menu if available and click **Scan again**. DimAway tries up to seven read profiles automatically, with no cable changes.
+Hover over **ⓘ** for a quick explanation or click for the technical result, its impact and a shortcut to that display’s settings. The same Mac may get different results on two displays. For example, on one setup:
+
+- **MSI MP273A · Brightness 59% → 0% → 59%** means the display reported the original level, the minimum and the restored level. Keep the automatic setting.
+- **Samsung C27F390 · Image only · Brightness unchanged** with **DDC/CI send failed** means video works but the Mac could not send the brightness query. DimAway cannot safely restore an unknown level, so it leaves the backlight untouched. Black may look grey. The error alone cannot identify the monitor, port, adapter or KVM as the cause. It does not establish a model-wide limitation.
+
+If available, enable DDC/CI in the monitor menu and select **Scan again**. DimAway tries up to seven read profiles automatically. If **Alternate HDMI** also fails, use **Black overlay** on just that display to skip brightness checks. Only the monitor’s own brightness controls can reduce its backlight in this configuration. No cable changes are needed.
 
 DDC/CI is experimental and uses private macOS APIs. Intel Macs can use visual methods and eligible native Apple brightness. HDMI bridges and KVMs may forward video while blocking or emulating DDC. A zero value can still leave an LCD backlight glowing. DimAway cannot measure emitted light or power. Mirrored displays are treated as the logical screens provided by macOS.
 

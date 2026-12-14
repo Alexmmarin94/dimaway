@@ -8,7 +8,7 @@ public protocol Desktop: AnyObject {
     func setBrightness(_ value: Brightness, on display: Display, alternate: Bool) async -> Brightness?
     func readGamma(_ display: Display) -> Gamma?
     func setGamma(_ table: Gamma, on display: Display) -> Bool
-    func installPanel(_ display: Display, black: Bool) -> Bool
+    func installBlackPanel(_ display: Display) -> Bool
     func beginProtection() -> Bool
     func endProtection()
 }
@@ -56,6 +56,7 @@ public final class Session {
     private var backups = [String: Backup]()
     private var loaded = false
 
+    public var isCovered: Bool { protected && !cancelled }
     public private(set) var phase: Phase = .idle { didSet { changed?() } }
     public private(set) var reports: [Report] = []
     public private(set) var problem: Problem?
@@ -91,7 +92,7 @@ public final class Session {
         phase = .inspecting
         let screens = desktop.displays
         problem = screens.isEmpty ? .noDisplays : nil
-        reports = []
+        var scanned = [Report]()
         for screen in screens {
             var report = Report(display: screen)
             if let key = uniqueKey(screen, among: screens) {
@@ -102,8 +103,9 @@ public final class Session {
             } else {
                 report.probe = .noRoute
             }
-            reports.append(report)
+            scanned.append(report)
         }
+        reports = scanned
         phase = .idle
     }
 
@@ -115,22 +117,44 @@ public final class Session {
         phase = .starting
         let screens = desktop.displays
         guard !screens.isEmpty else { problem = .noDisplays; phase = .idle; return }
-        reports = screens.map { Report(display: $0) }
+        guard desktop.beginProtection() else { problem = .protection; phase = .idle; return }
+        protected = true
+
+        // Cover every screen before the first potentially slow monitor query.
+        // Reading back a zero gamma table cannot prove the desktop is black.
+        for screen in screens {
+            guard desktop.installBlackPanel(screen) else {
+                release()
+                problem = .coverage
+                phase = .idle
+                return
+            }
+        }
+        // Keep the previous scan available if cancelled during the first read.
+        var next = screens.map { Report(display: $0, visual: .overlay) }
+        if let limit = length.limit {
+            let deadline = ContinuousClock.now.advanced(by: limit)
+            timer = Task { [weak self] in
+                do { try await Task.sleep(until: deadline, clock: .continuous) } catch { return }
+                guard !Task.isCancelled else { return }
+                await self?.restore()
+            }
+        }
         var snapshot = [String: Backup]()
         for (i, screen) in screens.enumerated() {
             guard let key = uniqueKey(screen, among: screens) else {
-                reports[i].probe = .noRoute
+                next[i].probe = .noRoute
                 continue
             }
             var item = Backup()
             let mode = modes[key] ?? .automatic
             if mode.controlsBrightness {
                 let probe = await desktop.readBrightness(screen, alternate: mode == .hdmi)
-                reports[i].probe = probe
+                next[i].probe = probe
                 if let value = probe.value {
                     if value.matches(value.minimum) {
-                        reports[i].minimumVerified = true
-                        reports[i].dimmed = value
+                        next[i].minimumVerified = true
+                        next[i].dimmed = value
                     } else {
                         item.brightness = value
                         if mode == .hdmi { item.alternate = true }
@@ -143,9 +167,13 @@ public final class Session {
             }
             if !item.empty { snapshot[key] = item }
         }
-        guard desktop.displays == screens else { problem = .changed; phase = .idle; return }
-        guard desktop.beginProtection() else { problem = .protection; phase = .idle; return }
-        protected = true
+        guard desktop.displays == screens else {
+            release()
+            problem = .changed
+            phase = .idle
+            return
+        }
+        reports = next
         do {
             if !snapshot.isEmpty { try journal.save(snapshot) }
             backups = snapshot
@@ -156,25 +184,12 @@ public final class Session {
             return
         }
 
-        // Start the deadline before the first black frame, including hardware latency.
-        if let limit = length.limit {
-            timer = Task { [weak self] in
-                do { try await Task.sleep(for: limit) } catch { return }
-                await self?.restore()
-            }
-        }
+        // Gamma is an additional physical-output safeguard. Never make
+        // the black panels transparent, even when the LUT reads back as zero.
         for (i, screen) in screens.enumerated() {
             if let key = screen.key, let gamma = backups[key]?.gamma,
                desktop.setGamma(gamma.black, on: screen), desktop.readGamma(screen)?.isBlack == true {
                 reports[i].visual = .gamma
-            } else {
-                reports[i].visual = .overlay
-            }
-            // Every screen must receive double clicks, even with working gamma.
-            guard desktop.installPanel(screen, black: reports[i].visual == .overlay) else {
-                problem = .coverage
-                await finish()
-                return
             }
         }
         for (i, screen) in screens.enumerated() {

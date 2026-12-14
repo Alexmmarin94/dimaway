@@ -9,6 +9,12 @@ extension NSScreen {
     }
 }
 
+struct ScreenLayout: Equatable {
+    let display: Display
+    let frame: NSRect
+    let scale: CGFloat
+}
+
 /// Consume both clicks before removing the panel so the second mouse-up
 /// cannot reach an app underneath. Each screen starts with fresh state.
 final class WakeView: NSView {
@@ -48,6 +54,9 @@ final class WakeView: NSView {
 
 private final class WakePanel: NSPanel {
     override var canBecomeKey: Bool { true }
+    override func constrainFrameRect(_ frameRect: NSRect, to screen: NSScreen?) -> NSRect {
+        frameRect // Include the menu bar, Dock and displays with a negative origin.
+    }
 }
 
 @MainActor
@@ -59,13 +68,16 @@ final class MacDesktop: Desktop {
     private var assertions = [IOPMAssertionID]()
     private var hiddenCursor: CGDirectDisplayID?
 
-    var displays: [Display] {
-        NSScreen.screens.compactMap { screen in
+    var layout: [ScreenLayout] {
+        NSScreen.screens.compactMap { screen -> ScreenLayout? in
             guard let id = screen.displayID else { return nil }
-            return Display(id: id, name: screen.localizedName, key: displayKey(id),
-                           portrait: screen.frame.height > screen.frame.width)
-        }
+            let display = Display(id: id, name: screen.localizedName, key: displayKey(id),
+                                  portrait: screen.frame.height > screen.frame.width)
+            return ScreenLayout(display: display, frame: screen.frame, scale: screen.backingScaleFactor)
+        }.sorted { $0.display.id < $1.display.id }
     }
+
+    var displays: [Display] { layout.map(\.display) }
 
     // Keep only successful framing hints. Always read live brightness and
     // resolve the current bus again before touching any display.
@@ -113,31 +125,35 @@ final class MacDesktop: Desktop {
         return result == .success
     }
 
-    func installPanel(_ display: Display, black: Bool) -> Bool {
+    func installBlackPanel(_ display: Display) -> Bool {
         guard let screen = NSScreen.screens.first(where: { $0.displayID == display.id }) else { return false }
-        let panel = WakePanel(contentRect: screen.frame, styleMask: [.borderless, .nonactivatingPanel],
+        let panel = makeBlackPanel(frame: screen.frame)
+        panel.orderFrontRegardless()
+        panel.displayIfNeeded()
+        if panels.isEmpty && !globalSpace {
+            panel.makeKey()
+            if let receiver = panel.contentView { panel.makeFirstResponder(receiver) }
+        }
+        panels.append(panel)
+        return panel.isVisible && panel.frame.contains(screen.frame)
+    }
+
+    func makeBlackPanel(frame: NSRect) -> NSPanel {
+        let panel = WakePanel(contentRect: frame, styleMask: [.borderless, .nonactivatingPanel],
                             backing: .buffered, defer: false)
-        let receiver = WakeView(frame: NSRect(origin: .zero, size: screen.frame.size))
+        let receiver = WakeView(frame: NSRect(origin: .zero, size: frame.size))
         receiver.onWake = onWake
         panel.contentView = receiver
-        // Fully transparent pixels may pass mouse events through on macOS.
-        panel.isOpaque = black
-        panel.backgroundColor = NSColor.black.withAlphaComponent(black ? 1 : 0.02)
+        panel.isOpaque = true
+        panel.backgroundColor = .black
         panel.hasShadow = false
         panel.hidesOnDeactivate = false
         panel.ignoresMouseEvents = false
         panel.animationBehavior = .none
         panel.level = NSWindow.Level(rawValue: Int(CGShieldingWindowLevel()))
         panel.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
-        panel.setFrame(screen.frame, display: true)
-        panel.orderFrontRegardless()
-        if panels.isEmpty && !globalSpace {
-            // If another app owns the shortcut, receive local key events here.
-            panel.makeKey()
-            panel.makeFirstResponder(receiver)
-        }
-        panels.append(panel)
-        return panel.isVisible
+        panel.setFrame(frame, display: true)
+        return panel
     }
 
     func beginProtection() -> Bool {
