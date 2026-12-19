@@ -10,26 +10,46 @@ Si vas a actualizar, sal de DimAway y acepta reemplazar la versión anterior al 
 
 **Acceso remoto** conserva la señal de vídeo y se selecciona al abrir la app. Úsalo si vas a conectarte con Chrome Remote Desktop. **Ahorro máximo** pide a macOS el reposo de todas las pantallas, con independencia de DDC/CI. Utiliza este modo experimental solo con el Mac a mano.
 
+### Los mismos dos botones en ambos modos
+
+Ambos botones están disponibles desde que se detectan las pantallas, aunque aún se esté leyendo el brillo. Puedes empezar directamente sin hacer una prueba previa.
+
+- **Probar 10 segundos** inicia una sesión de diez segundos en el modo elegido. No cambia la duración guardada.
+- **Activar descanso** utiliza la **Duración** que aparece encima de los botones. Por defecto es **Hasta que vuelva**. Pulsa en esa fila para elegir 15 minutos, 1 hora, 8 horas o introducir horas, minutos y segundos y pulsar **Aplicar**. Elige **Hasta que vuelva** para cancelar el temporizador de sesiones futuras. Cada modo recuerda su propio ajuste.
+
 ### Ahorro máximo
 
-1. Pulsa **Ahorro máximo → Probar reposo · 20 s**. DimAway pide a macOS que evite el reposo por inactividad del ordenador y que deje dormir las pantallas. No cambia el brillo ni las entradas de los monitores.
-2. Observa si se apaga la retroiluminación. A los 20 segundos de la notificación de reposo, DimAway pide la reactivación. Puedes pulsar una tecla o mover el ratón en cualquier momento. Si macOS bloquea la sesión, desbloquéala de la forma habitual.
-3. Tras las dos notificaciones del sistema, el botón cambia a **Poner pantallas en reposo**. Esta vez no hay temporizador. Para volver, usa el teclado o el ratón local. Tras este uso, la app volverá a ofrecer la prueba.
+1. Pulsa **Probar 10 segundos** o **Activar descanso**. DimAway pide a macOS que evite el reposo por inactividad del ordenador y que deje dormir las pantallas. No cambia el brillo ni las entradas de los monitores.
+2. Si hay temporizador, empieza cuando macOS comunica el reposo. Al terminar, DimAway pide la reactivación al sistema. La vuelta puede tardar y macOS puede pedir la contraseña.
+3. Pulsa una tecla o mueve el ratón para volver cuando quieras. Si macOS comunica una vuelta antes de que venza el temporizador, verás un aviso. Una app también puede despertar las pantallas. DimAway respeta esa reactivación y no vuelve a pedir el reposo.
 
 **La conexión remota puede interrumpirse o no iniciarse.** La confirmación de macOS se refiere al conjunto de pantallas. Un conmutador puede seguir enviando señal y una automatización puede despertar las pantallas. Si la app se cierra a la fuerza durante la prueba, usa el teclado o el ratón del Mac.
 
 ## Uso diario con Acceso remoto
 
-Abre DimAway. La aplicación detecta las pantallas y elige un método para cada una. Por defecto intenta reducir el brillo al mínimo en cada monitor identificado. El ajuste se llama **Brillo mínimo + negro (auto)**. La app respeta los cambios que hayas guardado. En la ventana principal tienes juntos **Probar 10 segundos** y **Activar descanso**. Este último se habilita cuando vuelves manualmente durante una prueba. Para recuperar la imagen pulsa y suelta **Espacio** o haz **doble clic en cualquier pantalla**. Basta con una de las dos acciones.
+Abre DimAway. La aplicación detecta las pantallas y elige un método para cada una. Por defecto intenta reducir el brillo al mínimo en cada monitor identificado. El ajuste se llama **Brillo mínimo + negro (auto)**. La app respeta los cambios que hayas guardado. En la ventana principal tienes juntos **Probar 10 segundos** y **Activar descanso**. Para recuperar la imagen pulsa y suelta **Espacio** o haz **doble clic en cualquier pantalla**. Basta con una de las dos acciones.
 
-## Primera prueba
+## Prueba opcional
 
 Hazla delante del Mac. Apunta el brillo de cada pantalla en su menú físico y evita cambiar de entrada durante la prueba. Si usas un KVM, mantén seleccionado el Mac.
 
 1. Abre DimAway. La primera detección consulta el brillo. Un valor como **Brillo al 42%** indica que se ha podido leer el monitor. La escritura se comprueba después. Si ves **Solo imagen**, la app dejará el brillo físico sin cambios.
 2. Pulsa **Probar 10 segundos** y espera sin pulsar Espacio ni hacer doble clic. DimAway cubre primero todas las pantallas con una capa negra opaca. Entonces empieza la cuenta de diez segundos y se consulta el brillo. Si alguna consulta tarda o falla, la capa sigue puesta. Al vencer, DimAway quita el negro e intenta recuperar el brillo de cada pantalla. Las comunicaciones físicas pueden tardar unos segundos más.
 3. Revisa las filas y el menú físico. Una secuencia como **Brillo 42% → 0% → 42%** confirma el nivel inicial, el mínimo y la restauración según las lecturas del monitor. **Brillo sin cambios · 42%** indica que el monitor sigue devolviendo el valor original. **Brillo mínimo sin confirmar** puede significar que limita el mínimo, que ignora la escritura o que falló la consulta. Comprueba también que el brillo vuelve al valor anotado.
-4. Repite la prueba y pulsa **Espacio** o haz **doble clic** antes de que transcurran los diez segundos. Si la recuperación manual termina bien, se habilitará **Activar descanso**. Este botón mantiene el modo activo hasta que lo restaures o cambie la configuración de pantallas. DimAway recuerda el resultado al volver a abrirse si identifica las mismas pantallas y ajustes. Los cambios de método o de pantallas requieren otra prueba. Puedes repetirla en la misma ventana con **Probar 10 segundos**, sin cambiar de modo.
+4. Si quieres comprobar la vuelta manual, repite la prueba y pulsa **Espacio** o haz **doble clic** antes de que transcurran los diez segundos. Puedes usar **Activar descanso** con o sin esta comprobación.
+
+## Qué hace cada método
+
+En **Ajustes → ¿Qué hace cada método?** puedes comparar las cuatro opciones. La ficha ⓘ de cada pantalla explica también el método elegido.
+
+| Método | Cuándo usarlo |
+| --- | --- |
+| Brillo mínimo + negro (auto) | La opción inicial. Intenta leer, bajar y restaurar el brillo. Añade una capa negra y, si se puede, ajusta temporalmente la salida de color. |
+| HDMI alternativo (experimental) | Si falla la comunicación por HDMI, prueba otra dirección de control con el mismo cable. Exige dos lecturas coincidentes antes de intentar cambiar el brillo. |
+| Solo imagen | Omite el control del brillo físico. Mantiene la capa negra y el ajuste temporal de color cuando está disponible. |
+| Capa negra | Evita tanto las consultas de brillo como los cambios de color. Puede quedar luz visible. |
+
+El cambio se guarda inmediatamente. Mientras aparezca **Comprobando brillo…** puedes cambiar de método, pulsar **Listo** o iniciar el descanso. Solo se vuelve a consultar el monitor modificado. Las respuestas antiguas se descartan. **Detectar de nuevo** actualiza todas las pantallas.
 
 ## Por qué dos pantallas pueden verse distintas
 
@@ -83,7 +103,7 @@ En Acceso remoto, el ahorro se limita al brillo mínimo verificable con señal a
 3. Dentro del escritorio remoto, pulsa y suelta **Espacio** o haz **doble clic**. La capa negra puede cubrir la imagen remota. Comprueba que ves el escritorio y que responde antes de que transcurra el minuto.
 4. Si no puedes conectar o no llega el gesto, espera al minuto. DimAway quita el negro automáticamente e intenta restaurar el brillo. Si lo necesitas, usa el doble clic local. Evita el descanso sin límite hasta comprobar la recuperación desde tu cliente.
 
-La prueba remota reinicia la comprobación anterior. El mensaje **Gesto recibido** solo confirma que llegó la pulsación o el doble clic. La app no distingue un gesto local de uno remoto. Si vuelve por tiempo, no se considera un gesto válido.
+El mensaje **Gesto recibido** solo confirma que llegó la pulsación o el doble clic. La app no distingue un gesto local de uno remoto. Si vuelve por tiempo, no se considera un gesto válido.
 
 Durante el descanso, un panel en cada pantalla recoge los clics. Puede impedir que una automatización controle el ratón del escritorio o un doble clic automatizado puede activar la restauración. Los agentes que usan capturas pueden ver la capa. Si macOS bloquea la sesión por su política de seguridad, necesitarás desbloquearla de la forma habitual.
 
@@ -101,3 +121,5 @@ Durante el descanso, un panel en cada pantalla recoge los clics. Puede impedir q
 Mantén la misma iluminación y contenido, sin otras utilidades que regulen el brillo. Compara los métodos, uno cada vez. Si dispones de medidor, mide cada monitor por separado con los mismos ajustes. El negro visual de un LCD puede seguir dejando pasar luz. El valor cero tampoco garantiza retroiluminación apagada.
 
 Anota para cada pantalla el puerto y adaptador, el método aplicado, el brillo inicial, si se verificó el mínimo, el brillo al volver, si funcionó el gesto remoto y, si los mediste, los vatios. No hacen falta números de serie. Prueba también un segundo escritorio, una app a pantalla completa y una tarea gráfica no crítica antes de dejar el equipo sin supervisión.
+
+[Casos de uso, alternativas y límites para agentes](DEMANDA.md)
