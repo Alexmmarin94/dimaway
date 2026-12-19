@@ -1,16 +1,19 @@
-## DimAway 0.1.8 · Instalación en Mac
+## DimAway 0.1.9 · Ayuda en el instalador
 
-Si la 0.1.7 se bloqueaba antes de mostrar la carpeta Aplicaciones, descarga **uno** de estos archivos. La 0.1.8 recupera el formato de imagen de disco de la 0.1.6 y conserva las funciones de la 0.1.7, incluida la salida del Modo agente con cinco pulsaciones de Esc en tres segundos.
+[Descargar DimAway.dmg](https://github.com/Alexmmarin94/dimaway/releases/download/v0.1.9/DimAway.dmg) para Mac con chip de Apple y macOS 14 o posterior.
 
-- [DimAway.dmg](https://github.com/Alexmmarin94/dimaway/releases/download/v0.1.8/DimAway.dmg) abre la ventana para arrastrar DimAway a Aplicaciones.
-- [DimAway.zip](https://github.com/Alexmmarin94/dimaway/releases/download/v0.1.8/DimAway.zip) contiene la misma app sin imagen de disco. Descomprímelo si hace falta y arrastra DimAway a Aplicaciones desde Finder.
+La ventana del instalador incluye instrucciones en español e inglés y un acceso a Privacidad y seguridad. Si ya tienes la 0.1.8 funcionando, puedes seguir usándola. Esta actualización cambia únicamente la instalación.
 
-Sal de la versión anterior antes de reemplazarla. Abre la nueva desde **Aplicaciones**. macOS puede pedir autorización en la primera apertura de la app con cualquiera de los formatos. [Guía de instalación](https://github.com/Alexmmarin94/dimaway/blob/v0.1.8/docs/ES.md).
+1. Sal de DimAway, arrastra la app a **Aplicaciones** y ábrela desde allí. Deja el instalador abierto.
+2. Si Apple indica que no ha podido verificar DimAway, pulsa **Listo** y haz doble clic en **Privacy** en el instalador.
+3. El enlace abre Ajustes. En **Privacidad y seguridad → Seguridad**, busca DimAway y pulsa **Abrir igualmente** solo si confías en la descarga. La autorización depende de ti. Si macOS indica daños o software malicioso, detente.
+
+Si el enlace no se abre, accede al mismo panel desde Ajustes del Sistema. [DimAway.zip](https://github.com/Alexmmarin94/dimaway/releases/download/v0.1.9/DimAway.zip) contiene la misma app sin la ventana de instalación. [Guía completa](https://github.com/Alexmmarin94/dimaway/blob/v0.1.9/docs/ES.md).
 
 ## English
 
-Version 0.1.8 restores the 0.1.6 disk image packaging after reports of macOS blocking the 0.1.7 DMG before Finder showed the icons. All 0.1.7 features are included.
+**DimAway.dmg** includes a bilingual first-launch guide and a **Privacy** shortcut. Drag DimAway to Applications and open it from there. Keep the disk image open. If Apple cannot verify DimAway, click **Done** and double-click **Privacy** in the disk image. You can also open **System Settings → Privacy & Security** manually. Under **Security**, choose **Open Anyway** for DimAway only if you trust your download. Stop if macOS reports damage or malware.
 
-Quit the previous version and download one file. Open **DimAway.dmg** for the drag-and-drop window or extract **DimAway.zip** for the same app without a disk image. Drag DimAway to Applications and open it there. Both formats are subject to macOS first-launch checks. Requires Apple Silicon and macOS 14 or newer.
+The shortcut cannot approve the app. **DimAway.zip** contains the same app without the installer guide. Requires Apple Silicon and macOS 14 or newer.
 
 ## Firma · Signing

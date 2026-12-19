@@ -20,10 +20,14 @@ DimAway is a native macOS app for leaving background work running while your dis
 
 Requires macOS 14 or newer. Quit DimAway before updating. Choose **one** file from [Releases](https://github.com/Alexmmarin94/dimaway/releases).
 
-- **DimAway.dmg** opens the Finder window where you drag DimAway onto Applications. If macOS blocked the 0.1.7 disk image, use 0.1.8 or later.
+- **DimAway.dmg** opens the Finder window where you drag DimAway onto Applications. Leave that window open during first launch to keep the visual guide and **Privacy** shortcut handy.
 - **DimAway.zip** contains the same app without a disk image. Double-click the ZIP if needed, then drag the extracted DimAway app into Applications. GitHub’s separate source archive contains code only.
 
-Open DimAway from Applications. Both downloads are subject to the same macOS first-launch checks on the app. A local signature cannot identify the developer to Apple. Check the release notes for the signing status and consult [Apple’s first-launch guidance](https://support.apple.com/102445) or the [distribution guide](docs/APPLE.md).
+Open DimAway **from Applications**. If Apple says it cannot verify DimAway, click **Done** and double-click **Privacy** in the DMG. This shortcut opens **System Settings → Privacy & Security**. It cannot grant permissions. If you trust the copy you downloaded, find DimAway under **Security** and choose **Open Anyway**. If the shortcut is unavailable, use that same panel manually. Stop if macOS reports damage or malware.
+
+Both downloads are subject to the same macOS first-launch checks on the app. A local signature cannot identify the developer to Apple. Check the release notes for the signing status and consult [Apple’s first-launch guidance](https://support.apple.com/102445) or the [distribution guide](docs/APPLE.md).
+
+<img src="docs/images/Installer.png" width="510" alt="Installer preview with the app, Applications folder and Privacy shortcut">
 
 ## Build from source for development
 
