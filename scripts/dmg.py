@@ -1,13 +1,14 @@
 """Create the Finder window and verify its saved layout after mounting."""
+import json
 from pathlib import Path
 import sys
 
 from ds_store import DSStore
 
-# Finder coordinates are in points from the top left. The arrow in Sky.svg
-# is centred at (300, 150), halfway between the two icon centres.
-positions = {"DimAway.app": (150, 150), "Applications": (450, 150)}
-window = ((220, 150), (600, 360))
+layout = json.loads(Path(".build/layout.json").read_text())
+positions = {name: tuple(point) for name, point in layout["positions"].items()}
+link = Path(".build") / layout["link"]
+window = ((220, 100), (layout["width"], layout["height"]))
 icon_size = 100
 background = Path(".build/Sky.tiff")
 
@@ -17,7 +18,7 @@ def build():
 
     build_dmg(".build/DimAway.dmg", "DimAway", settings={
         "format": "UDZO",
-        "files": [".build/DimAway.app"],
+        "files": [".build/DimAway.app", str(link)],
         "symlinks": {"Applications": "/Applications"},
         "background": str(background),
         "default_view": "icon-view",
@@ -44,7 +45,10 @@ def verify(mount):
         for item, point in positions.items():
             assert store[item]["Iloc"] == point
     assert (mount / ".background.tiff").read_bytes() == background.read_bytes()
-    print("Verified the Finder window, both icon positions and Retina background.")
+    shortcut = mount / "Privacy.inetloc"
+    assert not shortcut.is_symlink() and shortcut.read_bytes() == link.read_bytes()
+    assert not shortcut.stat().st_mode & 0o111
+    print("Verified Finder layout, Retina background and non-executable Privacy link.")
 
 
 if __name__ == "__main__":

@@ -8,10 +8,8 @@ if [[ "${1:-}" != --verify ]]; then
     lipo "$app/Contents/MacOS/DimAway" -verify_arch arm64
     python3 -m venv .build/packager
     "$python" -m pip install --only-binary=:all: --require-hashes -r scripts/dmg-requirements.txt
-    # Store both pixel densities in one image with a 600 × 360 point canvas.
-    sips -s dpiWidth 72 -s dpiHeight 72 Resources/Installer/Sky.png --out .build/Sky.png
-    sips -s dpiWidth 144 -s dpiHeight 144 Resources/Installer/Sky@2x.png --out .build/Sky@2x.png
-    tiffutil -cathidpicheck .build/Sky.png .build/Sky@2x.png -out .build/Sky.tiff
+    swift scripts/preview.swift --prepare
+    tiffutil -cathidpicheck .build/Guide.tiff .build/Guide@2x.tiff -out .build/Sky.tiff
     if [[ "${1:-}" == --prepare ]]; then exit 0; fi
     bash scripts/sign-release.sh
 fi
@@ -43,6 +41,20 @@ echo "Verified identical app contents in ZIP and DMG."
 shasum -a 256 .build/DimAway.dmg .build/DimAway.zip
 if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     swift scripts/preview.swift "$mount"
+    # On a disposable hosted Mac only, verify the mounted link launches
+    # System Settings. Never interact with controls or grant permissions.
+    if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+        open "$mount/Privacy.inetloc"
+        swift -e 'import AppKit
+            for _ in 1...30 {
+                if !NSRunningApplication.runningApplications(withBundleIdentifier: "com.apple.systempreferences").isEmpty {
+                    print("Privacy shortcut opened System Settings.")
+                    exit(0)
+                }
+                Thread.sleep(forTimeInterval: 0.3)
+            }
+            exit(1)'
+    fi
     # Emulate dragging the app to a writable folder before first launch.
     destination="$(mktemp -d "$RUNNER_TEMP/installed.XXXXXXXX")/DimAway.app"
     ditto "$mount/DimAway.app" "$destination"
