@@ -2,11 +2,34 @@ import AppKit
 import SwiftUI
 import DimAwayCore
 
+enum AppMode: CaseIterable {
+    case remote, agent, savings
+
+    var title: String {
+        switch self {
+        case .remote: return tr("Acceso remoto", "Remote access")
+        case .agent: return tr("Modo agente", "Agent mode")
+        case .savings: return tr("Ahorro máximo", "Max savings")
+        }
+    }
+
+    var symbol: String {
+        switch self {
+        case .remote: return "desktopcomputer"
+        case .agent: return "cursorarrow.rays"
+        case .savings: return "leaf.fill"
+        }
+    }
+}
+
 @MainActor
 final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, ObservableObject {
     private let desktop = MacDesktop()
     let displaySleep = DisplaySleep(power: MacDisplayPower())
-    @Published var maxSavings = false
+    @Published var mode: AppMode = .remote
+    var maxSavings: Bool { mode == .savings }
+    var agent: Bool { mode == .agent }
+    private(set) var agentStart: Date?
     private var sleepScreens: [Display] = []
     private var knownLayout: [ScreenLayout]?
     private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -91,6 +114,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
             name: NSWorkspace.screensDidSleepNotification, object: nil)
         workspace.addObserver(self, selector: #selector(displaysWoke),
             name: NSWorkspace.screensDidWakeNotification, object: nil)
+        for name in [NSWorkspace.willSleepNotification, NSWorkspace.sessionDidResignActiveNotification] {
+            workspace.addObserver(self, selector: #selector(endAgentSession), name: name, object: nil)
+        }
+        // Best effort on macOS versions posting this notification. A lock
+        // may only end a session. Never attempt to unlock or resume it.
+        DistributedNotificationCenter.default().addObserver(self, selector: #selector(endAgentSession),
+            name: Notification.Name("com.apple.screenIsLocked"), object: nil)
         desktop.onWake = { [weak self] in self?.wake(manual: true) }
         session.scanChanged = { [weak self] in self?.objectWillChange.send() }
         session.changed = { [weak self] in self?.sessionChanged() }
@@ -113,6 +143,11 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
 
     @objc private func displaysSlept(_ notification: Notification) {
         displaySleep.didSleep()
+        endAgentSession(notification)
+    }
+
+    @objc private func endAgentSession(_ notification: Notification) {
+        if running && agent { wake() }
     }
 
     @objc private func displaysWoke(_ notification: Notification) {
@@ -146,7 +181,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         wokeManually = false
         settings = false
         knownLayout = desktop.layout
-        Task { await session.start(modes: modes, length: length) }
+        let behavior: Blackout = agent ? .agent : .remote
+        Task { await session.start(modes: modes, length: length, behavior: behavior) }
     }
 
     func wake(manual: Bool = false) {
@@ -167,7 +203,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
     }
 
     func windowDidDeminiaturize(_ notification: Notification) {
-        if running { wake() }
+        if running && !agent { wake() }
     }
 
     @objc private func screensChanged(_ notification: Notification) {
@@ -202,18 +238,23 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
     }
 
     private func sessionChanged() {
+        if running && agent && agentStart == nil && session.reports.allSatisfy({ $0.output == .verified && $0.gammaRestored == nil }),
+           session.phase == .starting || session.phase == .active {
+            agentStart = Date()
+        }
         objectWillChange.send()
         guard session.phase == .idle || session.phase == .pending else { return }
         if running {
             running = false
+            agentStart = nil
             if !quitting && !rescanNeeded { session.resumeChecks(modes: modes) }
             let timed = length.limit != nil
             let recovered = session.phase == .idle && session.problem == nil && !rescanNeeded
-            if length == .remoteTest && recovered {
+            if !agent && length == .remoteTest && recovered {
                 // AppKit can't tell a remote event from local input.
                 remoteGestureReceived = wokeManually
             }
-            if !quitting && (timed || session.problem != nil) { show() }
+            if !quitting && ((timed && !agent) || session.problem != nil) { show() }
         }
         if quitting {
             NSApp.reply(toApplicationShouldTerminate: true)

@@ -156,7 +156,7 @@ final class MacDesktop: Desktop {
         return panel
     }
 
-    func beginProtection() -> Bool {
+    func beginProtection(for behavior: Blackout) -> Bool {
         let types: [String] = [kIOPMAssertionTypePreventUserIdleSystemSleep,
                                kIOPMAssertionTypePreventUserIdleDisplaySleep]
         for type in types {
@@ -169,6 +169,11 @@ final class MacDesktop: Desktop {
             assertions.append(id)
         }
         space.onRelease = onWake
+        if behavior == .agent {
+            // The desktop, ordinary input and cursor must stay available.
+            guard space.register(.agent) else { endProtection(); return false }
+            return true
+        }
         globalSpace = space.register()
         let main = CGMainDisplayID()
         if CGDisplayHideCursor(main) == .success { hiddenCursor = main }

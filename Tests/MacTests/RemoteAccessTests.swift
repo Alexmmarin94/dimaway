@@ -14,10 +14,16 @@ final class SampleDesktop: Desktop {
         display.id == 1 ? .sendFailed : .measured(.ddc(value: 59, maximum: 100))
     }
     func setBrightness(_ value: Brightness, on display: Display, alternate: Bool) async -> Brightness? { value }
-    func readGamma(_ display: Display) -> Gamma? { nil }
-    func setGamma(_ table: Gamma, on display: Display) -> Bool { false }
+    private var colors = [UInt32: Gamma]()
+    func readGamma(_ display: Display) -> Gamma? {
+        colors[display.id] ?? Gamma(red: [0, 1], green: [0, 1], blue: [0, 1])
+    }
+    func setGamma(_ table: Gamma, on display: Display) -> Bool {
+        colors[display.id] = table
+        return true
+    }
     func installBlackPanel(_ display: Display) -> Bool { true }
-    func beginProtection() -> Bool { true }
+    func beginProtection(for behavior: Blackout) -> Bool { true }
     func endProtection() {}
 }
 
@@ -46,9 +52,9 @@ final class RemoteAccessTests: XCTestCase {
         session.refresh(modes: ["wide": .hdmi])
         XCTAssertTrue(session.reports[0].checking)
         XCTAssertTrue(controller.canStart)
-        controller.maxSavings = true
+        controller.mode = .savings
         XCTAssertTrue(controller.canStart)
-        controller.maxSavings = false
+        controller.mode = .remote
         await session.inspect()
         await session.start(modes: [:], length: .quickTest)
         XCTAssertTrue(session.isCovered)
@@ -66,6 +72,16 @@ final class RemoteAccessTests: XCTestCase {
         XCTAssertTrue(success.headline.contains("59% → 0% → 59%"))
         XCTAssertNil(success.suggestion)
         try render(MainView(model: controller), "RemoteAccess", width: 398)
+        controller.mode = .agent
+        XCTAssertTrue(controller.canStart)
+        try render(MainView(model: controller), "AgentMode", width: 398)
+        await session.start(modes: [:], length: .quickTest, behavior: .agent)
+        XCTAssertEqual(session.phase, .active)
+        XCTAssertFalse(session.isCovered)
+        XCTAssertEqual(session.reports.map(\.output), [.verified, .verified])
+        try render(MainView(model: controller), "AgentActive", width: 398)
+        await session.restore()
+        XCTAssertTrue(controller.canStart)
         try render(MethodGuide(), "Methods", width: 342)
         try render(DisplayInfoCard(info: failure, canConfigure: true, openSettings: {}), "MonitorHelp", width: 306)
     }

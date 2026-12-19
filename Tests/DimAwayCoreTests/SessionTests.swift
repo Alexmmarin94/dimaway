@@ -15,6 +15,9 @@ private final class FakeDesktop: Desktop {
     var overlays = Set<UInt32>()
     var protected = false
     var allowProtection = true
+    var protectionMode: Blackout?
+    var rejectedScreen: UInt32?
+    var panelRequests = 0
     var allowOverlay = true
     var ignoreGamma = false
     var rejectRestore = false
@@ -46,15 +49,21 @@ private final class FakeDesktop: Desktop {
     func readGamma(_ display: Display) -> Gamma? { gamma[display.key!] }
     func setGamma(_ value: Gamma, on display: Display) -> Bool {
         onGamma?()
+        if value.isBlack && display.id == rejectedScreen { return false }
         if !ignoreGamma { gamma[display.key!] = value }
         return true
     }
     func installBlackPanel(_ display: Display) -> Bool {
+        panelRequests += 1
         panels.insert(display.id)
         overlays.insert(display.id)
         return allowOverlay
     }
-    func beginProtection() -> Bool { protected = allowProtection; return protected }
+    func beginProtection(for behavior: Blackout) -> Bool {
+        protectionMode = behavior
+        protected = allowProtection
+        return protected
+    }
     func endProtection() { protected = false; overlays.removeAll(); panels.removeAll() }
 }
 
@@ -461,5 +470,137 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(session.phase, .idle)
         XCTAssertEqual(mac.brightness["wide"], original)
         XCTAssertFalse(session.isCovered)
+    }
+
+    @MainActor func testAgentUsesOutputOnlyOnBothScreensEvenWhenDDCSendFails() async {
+        let mac = FakeDesktop()
+        mac.allowOverlay = false
+        mac.brightness["wide"] = nil
+        mac.missing = .sendFailed
+        mac.brightness["tall"] = .ddc(value: 59, maximum: 100)
+        let session = Session(desktop: mac, file: file)
+        mac.onRead = {
+            XCTAssertTrue(mac.gamma.values.allSatisfy(\.isBlack))
+            XCTAssertTrue(FileManager.default.fileExists(atPath: self.file.path))
+        }
+        await session.start(modes: [:], length: .unlimited, behavior: .agent)
+        XCTAssertEqual(session.phase, .active)
+        XCTAssertEqual(mac.protectionMode, .agent)
+        XCTAssertEqual(mac.panelRequests, 0)
+        XCTAssertFalse(session.isCovered)
+        XCTAssertEqual(session.reports.map(\.output), [.verified, .verified])
+        XCTAssertEqual(session.reports[0].probe, .sendFailed)
+        XCTAssertEqual(mac.writes, [.ddc(value: 0, maximum: 100)])
+        await session.restore()
+        XCTAssertEqual(mac.writes.last, .ddc(value: 59, maximum: 100))
+        XCTAssertEqual(mac.gamma, ["wide": table, "tall": table])
+        XCTAssertFalse(mac.protected)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+        mac.allowOverlay = true
+        await session.start(modes: [:], length: .unlimited)
+        XCTAssertEqual(mac.protectionMode, .remote)
+        XCTAssertEqual(mac.panelRequests, 2)
+        await session.restore()
+    }
+
+    @MainActor func testAgentRequiresExitAndSafeOriginalsBeforeChangingAnyDisplay() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        mac.allowProtection = false
+        await session.start(modes: [:], length: .unlimited, behavior: .agent)
+        XCTAssertEqual(session.problem, .agentProtection)
+        mac.allowProtection = true
+        mac.onGamma = { XCTFail("No writes without a complete original set") }
+        mac.gamma["tall"] = nil
+        await session.start(modes: [:], length: .quickTest, behavior: .agent)
+        XCTAssertEqual(session.problem, .agentOutput)
+        XCTAssertEqual(session.reports[1].output, .unavailable)
+        mac.displays = [wide, Display(id: 3, name: "Duplicate", key: "wide", portrait: false)]
+        await session.start(modes: [:], length: .unlimited, behavior: .agent)
+        XCTAssertEqual(session.reports.map(\.output), [.unavailable, .unavailable])
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertFalse(mac.protected)
+        XCTAssertEqual(mac.panelRequests, 0)
+        XCTAssertTrue(mac.writes.isEmpty)
+    }
+
+    @MainActor func testAgentRollsBackRejectedOrIgnoredGammaOnSecondScreen() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        mac.rejectedScreen = tall.id
+        await session.start(modes: [:], length: .quickTest, behavior: .agent)
+        XCTAssertEqual(session.problem, .agentOutput)
+        XCTAssertEqual(session.reports[1].output, .rejected)
+        XCTAssertEqual(mac.gamma["wide"], table)
+        XCTAssertTrue(mac.reads.isEmpty)
+        mac.ignoreGamma = true
+        await session.start(modes: [:], length: .unlimited, behavior: .agent)
+        XCTAssertEqual(session.reports[0].output, .rejected)
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertFalse(mac.protected)
+        XCTAssertEqual(mac.panelRequests, 0)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
+
+    @MainActor func testAgentEmergencyRestoreDuringProbeDoesNotWriteBrightness() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        mac.onRead = {
+            await session.restore()
+            XCTAssertEqual(mac.gamma, ["wide": table, "tall": table])
+            XCTAssertFalse(mac.protected)
+        }
+        await session.start(modes: [:], length: .unlimited, behavior: .agent)
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertEqual(mac.panelRequests, 0)
+        XCTAssertTrue(mac.writes.isEmpty)
+    }
+
+    @MainActor func testAgentRestoreDuringAlternateWriteAndRetryAfterFailure() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        mac.rejectRestore = true
+        mac.onWrite = {
+            await session.restore()
+            XCTAssertEqual(mac.gamma, ["wide": table, "tall": table])
+        }
+        await session.start(modes: ["wide": .hdmi], length: .unlimited, behavior: .agent)
+        XCTAssertEqual(session.phase, .pending)
+        XCTAssertEqual(mac.alternateWrites, [1, 1])
+        mac.rejectRestore = false
+        let recovered = Session(desktop: mac, file: file)
+        await recovered.restore()
+        XCTAssertEqual(recovered.phase, .idle)
+        XCTAssertEqual(mac.alternateWrites, [1, 1, 1])
+        XCTAssertEqual(mac.brightness["wide"], original)
+    }
+
+    @MainActor func testAgentStopsIfColorProfileChangesDuringUse() async throws {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: ["wide": .overlay, "tall": .visual], length: .unlimited, behavior: .agent)
+        XCTAssertTrue(mac.reads.isEmpty)
+        XCTAssertTrue(mac.gamma.values.allSatisfy(\.isBlack))
+        mac.gamma["tall"] = table
+        try await Task.sleep(for: .milliseconds(2600))
+        XCTAssertEqual(session.problem, .agentOutput)
+        XCTAssertEqual(session.reports[1].output, .lost)
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertEqual(mac.gamma["wide"], table)
+        XCTAssertEqual(mac.panelRequests, 0)
+    }
+
+    @MainActor func testAgentQuickTestTimesOutWithoutAnyInput() async throws {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: [:], length: .quickTest, behavior: .agent)
+        try await Task.sleep(for: .seconds(9))
+        XCTAssertEqual(session.phase, .active)
+        XCTAssertTrue(mac.gamma.values.allSatisfy(\.isBlack))
+        try await Task.sleep(for: .seconds(2))
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertEqual(mac.gamma, ["wide": table, "tall": table])
+        XCTAssertEqual(mac.brightness["wide"], original)
+        XCTAssertFalse(mac.protected)
     }
 }

@@ -19,7 +19,7 @@ final class PowerModeTests: XCTestCase {
         let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
         controller.session = Session(desktop: SampleDesktop(), file: file)
         await controller.session.inspect()
-        controller.maxSavings = true
+        controller.mode = .savings
         XCTAssertTrue(controller.canStart)
         XCTAssertFalse(controller.displaySleep.busy)
         // Render the actual SwiftUI view without scanning or sleeping runner displays.

@@ -10,6 +10,10 @@ extension Problem {
         case .storage: return tr("No se pudo leer o guardar la copia de recuperación.", "Couldn’t read or save the recovery file.")
         case .noDisplays: return tr("No hay pantallas disponibles.", "No displays available.")
         case .protection: return tr("No se pudo evitar el reposo del Mac.", "Couldn’t keep the Mac awake.")
+        case .agentProtection: return tr("No se pudo reservar el atajo de salida o mantener el Mac despierto. Comprueba los atajos del teclado.",
+                                         "Couldn’t reserve the exit shortcut or keep your Mac awake. Check your keyboard shortcuts.")
+        case .agentOutput: return tr("No se pudo mantener el negro en todas las salidas. Se detuvo el modo agente. Puedes probar Acceso remoto.",
+                                     "Black output could not be maintained on every display. Agent mode stopped. You can try Remote access.")
         case .coverage: return tr("No se pudieron oscurecer todas las pantallas.", "Couldn’t darken every display.")
         case .recovery: return tr("Vuelve a conectar las pantallas a este Mac y pulsa Restaurar pantallas.", "Reconnect your displays to this Mac and click Restore displays.")
         case .changed: return tr("Han cambiado las pantallas. Vuelve a probar.", "Displays changed. Test again.")
@@ -110,7 +114,9 @@ struct MainView: View {
             if let error = model.session.problem {
                 Text(error.message).foregroundStyle(.orange).multilineTextAlignment(.center)
             }
-            if restore {
+            if model.agent {
+                agentControls
+            } else if restore {
                 actions
             } else if model.maxSavings {
                 savings
@@ -126,41 +132,78 @@ struct MainView: View {
         .background(RadialGradient(colors: [Color.indigo.opacity(0.44), .clear],
                                    center: UnitPoint(x: 0.5, y: 0.1), startRadius: 4, endRadius: 215))
         .overlay(alignment: .topTrailing) {
-            Button { selectedDisplay = nil; model.settings.toggle(); model.maxSavings = false } label: {
-                Image(systemName: model.settings ? "xmark.circle.fill" : "gearshape")
-                    .font(.title3).foregroundStyle(muted).padding(13)
+            if model.agent {
+                AgentInfoButton().padding(7)
+            } else {
+                Button { selectedDisplay = nil; model.settings.toggle(); model.mode = .remote } label: {
+                    Image(systemName: model.settings ? "xmark.circle.fill" : "gearshape")
+                        .font(.title3).foregroundStyle(muted).padding(13)
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel(model.settings ? tr("Cerrar ajustes", "Close settings") : tr("Ajustes", "Settings"))
+                .disabled(state != .idle || model.displaySleep.busy)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(model.settings ? tr("Cerrar ajustes", "Close settings") : tr("Ajustes", "Settings"))
-            .disabled(state != .idle || model.displaySleep.busy)
         }
     }
 
     private var modeSelector: some View {
-        HStack(spacing: 4) {
-            modeButton(false, "desktopcomputer", tr("Acceso remoto", "Remote access"))
-            modeButton(true, "leaf.fill", tr("Ahorro máximo", "Max savings"))
+        HStack(spacing: 3) {
+            ForEach(AppMode.allCases, id: \.self) { mode in
+                let selected = mode == model.mode
+                Button {
+                    if model.settings { model.settings = false }
+                    model.mode = mode
+                } label: {
+                    VStack(spacing: 5) {
+                        Image(systemName: mode.symbol).font(.system(size: 16, weight: .medium))
+                        Text(mode.title).font(.system(size: 12, weight: .semibold))
+                            .lineLimit(1).minimumScaleFactor(0.85)
+                    }
+                    .foregroundStyle(selected ? .white : muted)
+                    .frame(maxWidth: .infinity, minHeight: 49)
+                    .background(selected ? accent.opacity(0.21) : Color.clear,
+                                in: RoundedRectangle(cornerRadius: 10))
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
         }
         .padding(4)
         .background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 13))
         .disabled(state != .idle || model.displaySleep.busy)
     }
 
-    private func modeButton(_ savings: Bool, _ icon: String, _ name: String) -> some View {
-        let selected = savings == model.maxSavings
-        return Button {
-            model.maxSavings = savings
-        } label: {
-            Label(name, systemImage: icon)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(selected ? .white : muted)
-                .frame(maxWidth: .infinity, minHeight: 34)
-                .background(selected ? accent.opacity(0.21) : Color.clear,
-                            in: RoundedRectangle(cornerRadius: 10))
-                .contentShape(Rectangle())
+    private var agentControls: some View {
+        VStack(spacing: 15) {
+            if resting {
+                AgentActivity(start: model.agentStart)
+            } else if state == .idle {
+                Text(tr("El agente puede usar el escritorio mientras se oscurecen los monitores. Comprueba ambas pantallas. El teclado y el ratón siguen activos.",
+                        "Your agent can use the desktop while displays darken. Check each screen in person. Local keyboard and mouse input stay active."))
+                    .font(.system(size: 13)).foregroundStyle(muted)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+            }
+            if restore {
+                Button { model.wake() } label: {
+                    Label(tr("Restaurar pantallas", "Restore displays"), systemImage: "sun.max.fill")
+                }
+                .buttonStyle(PrimaryButton())
+                .focusable(false)
+            } else if state == .idle {
+                sessionControls
+            }
+            if state != .pending && state != .restoring {
+                Label(tr("Control + Mayúsculas + Espacio para volver", "Control + Shift + Space to return"),
+                      systemImage: "keyboard")
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(accent)
+                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
+                Text(tr("Espacio y doble clic siguen funcionando en tus apps.",
+                        "Space and double-click still work in your apps."))
+                    .font(.system(size: 12)).foregroundStyle(muted).multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
     }
 
     private var savings: some View {
@@ -247,7 +290,8 @@ struct MainView: View {
             }
             Text(model.settings ? tr("Ajustes", "Settings") : "DimAway")
                 .font(.system(size: 27, weight: .semibold, design: .rounded))
-            Text(model.maxSavings ? tr("Modo local · Experimental", "Local mode · Experimental") : title).font(.system(size: 14)).foregroundStyle(muted)
+            Text(model.agent && state == .idle ? tr("Modo agente · Experimental", "Agent mode · Experimental") :
+                 model.maxSavings ? tr("Modo local · Experimental", "Local mode · Experimental") : title).font(.system(size: 14)).foregroundStyle(muted)
         }
     }
 
@@ -261,7 +305,7 @@ struct MainView: View {
             } else {
                 ScrollViewReader { reader in
                     ScrollView { rows }
-                        .frame(height: 228)
+                        .frame(height: model.agent ? 152 : 228)
                         .onChange(of: selectedDisplay) { _, id in
                             if let id { reader.scrollTo(id, anchor: .center) }
                         }
@@ -299,13 +343,18 @@ struct MainView: View {
                     }.labelsHidden().disabled(state != .idle || !model.configurable(display))
                         .help(choice.wrappedValue.explanation)
                 }
-                Text(info.headline).font(.system(size: 12)).foregroundStyle(report.checking ? accent : muted)
+                Text(model.agent ? report.agentStatus : info.headline).font(.system(size: 12))
+                    .foregroundStyle(model.agent && report.agentWarning ? Color.orange : report.checking ? accent : muted)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
-            DisplayInfoButton(info: info, canConfigure: !model.settings && model.configurable(display) && state == .idle) {
-                selectedDisplay = display.id
-                model.settings = true
+            if model.agent {
+                AgentInfoButton(report: report)
+            } else {
+                DisplayInfoButton(info: info, canConfigure: !model.settings && model.configurable(display) && state == .idle) {
+                    selectedDisplay = display.id
+                    model.settings = true
+                }
             }
         }
         .padding(.leading, 14).padding(.trailing, 10)
@@ -341,12 +390,13 @@ struct MainView: View {
     }
 
     @AppStorage("remoteDuration") private var remoteSeconds = 0
+    @AppStorage("agentDuration") private var agentSeconds = 60
     @AppStorage("savingsDuration") private var savingsSeconds = 0
 
     private var sessionControls: some View {
-        let seconds = model.maxSavings ? $savingsSeconds : $remoteSeconds
+        let seconds = model.agent ? $agentSeconds : model.maxSavings ? $savingsSeconds : $remoteSeconds
         return VStack(spacing: 12) {
-            DurationPicker(seconds: seconds, savings: model.maxSavings)
+            DurationPicker(seconds: seconds, mode: model.mode)
             HStack(spacing: 10) {
                 Button { model.activate(.quickTest) } label: {
                     Label(tr("Probar 10 segundos", "Test for 10 seconds"), systemImage: "timer")

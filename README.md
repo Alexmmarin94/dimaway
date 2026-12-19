@@ -7,9 +7,10 @@
 DimAway is a native macOS prototype for leaving background work running while your displays are dark. Everything runs locally.
 
 - **Remote access** is selected on launch. It keeps video active and checks each display separately. Press Space or double-click to return.
+- **Agent mode** is experimental. It sets each display’s RGB output tables to black while leaving the desktop and pointer available. Space and double-click pass through. Use **Control + Shift + Space** or **Restore displays** to return. Try it in person before relying on remote control. Physical black and readable captures depend on the display and client. [Agent mode test guide](docs/AGENT.md).
 - **Max savings** requests display sleep across all displays while holding an idle system sleep assertion. It bypasses monitor brightness controls. Stay near the Mac. A key, mouse movement or an app can wake displays early. DimAway reports an early wake during timed sessions and does not put them back to sleep. **Chrome Remote Desktop may lose access and macOS may lock.**
 
-**Status** — Hardware validation is pending. Start with someone at the Mac. A dark screen is not a security lock. In Remote access mode, apart from Space, keyboard events can still reach applications. DimAway intercepts clicks during blackout, which may affect mouse-driven agents. System security policies, manual sleep, a closed laptop lid or a remote client intercepting clicks can still interrupt access.
+**Status** — Hardware validation is pending. Start with someone at the Mac. A dark screen is not a security lock. In Remote access mode, apart from Space, keyboard events can still reach applications. Remote access intercepts clicks during blackout, which may affect mouse-driven agents. System security policies, manual sleep, a closed laptop lid or a remote client intercepting clicks can still interrupt access.
 
 ## Install on Apple Silicon
 
@@ -25,9 +26,9 @@ bash scripts/build.sh --open
 
 This creates a locally signed `.build/DimAway.app`. Copy it to Applications if desired. The prototype is not notarized. There are no additional package or service dependencies. The interface follows the system language (Spanish or English).
 
-## Start either mode
+## Start a session
 
-**Test for 10 seconds** and **Darken displays** are both available as soon as screens are detected. No test is required. **Duration** controls only **Darken displays**. Choose **Until I return** (default), a preset or a custom time in hours, minutes and seconds. Each mode remembers its own choice. In Max savings the timer starts when macOS reports display sleep and requests wake at the end. System wake and remote access cannot be guaranteed.
+**Test for 10 seconds** and **Darken displays** are both available as soon as screens are detected. No test is required. **Duration** controls only **Darken displays**. Choose **Until I return** (default), a preset or a custom time in hours, minutes and seconds. Agent mode starts with a 60-second duration. Each mode remembers its own choice. In Max savings the timer starts when macOS reports display sleep and requests wake at the end. System wake and remote access cannot be guaranteed.
 
 ## Test Remote access
 
@@ -62,6 +63,6 @@ Reopen DimAway to retry an interrupted restoration. Reconnect any missing displa
 
 ## Development
 
-Run `swift test` on macOS or Linux. The tests simulate display interactions, including a real ten-second timer. The macOS workflow builds and packages the app without changing runner displays. A successful build alone cannot verify DDC, gamma, Spaces, the cursor or remote access.
+Run `swift test` on macOS or Linux. The tests simulate display interactions, including a real ten-second timer. The macOS workflow also tests gamma and an own-window capture on a disposable hosted Mac when its virtual display supports it. The hardware test is disabled on personal Macs. It never writes hardware brightness or requests sleep. A successful build alone cannot verify DDC, gamma, Spaces, the cursor or remote access.
 
 [MIT](LICENSE) · [Third-party notices](THIRD_PARTY_NOTICES.md)

@@ -28,7 +28,7 @@ struct SessionTime: Equatable {
 
 struct DurationPicker: View {
     @Binding var seconds: Int
-    let savings: Bool
+    let mode: AppMode
     @State private var editing = false
 
     var body: some View {
@@ -49,7 +49,7 @@ struct DurationPicker: View {
         .help(tr("Cambiar la duración de Activar descanso. La prueba dura siempre 10 segundos.",
                  "Set how long Darken displays lasts. The test always lasts 10 seconds."))
         .popover(isPresented: $editing) {
-            DurationEditor(seconds: seconds, savings: savings) { value in
+            DurationEditor(seconds: seconds, mode: mode) { value in
                 seconds = value
                 editing = false
             }
@@ -58,14 +58,14 @@ struct DurationPicker: View {
 }
 
 struct DurationEditor: View {
-    let savings: Bool
+    let mode: AppMode
     let apply: (Int) -> Void
     @State private var hours: String
     @State private var minutes: String
     @State private var seconds: String
 
-    init(seconds: Int, savings: Bool, apply: @escaping (Int) -> Void) {
-        self.savings = savings
+    init(seconds: Int, mode: AppMode, apply: @escaping (Int) -> Void) {
+        self.mode = mode
         self.apply = apply
         let value = seconds > 0 ? seconds : 1800
         _hours = State(initialValue: String(value / 3600))
@@ -84,7 +84,7 @@ struct DurationEditor: View {
     var body: some View {
         let custom = SessionTime(hours: hours, minutes: minutes, seconds: seconds)
         VStack(alignment: .leading, spacing: 12) {
-            Text(savings ? tr("Ahorro máximo", "Max savings") : tr("Acceso remoto", "Remote access")).font(.headline)
+            Text(mode.title).font(.headline)
             Text(tr("Se aplica a Activar descanso. La prueba siempre dura 10 segundos.",
                     "Applies to Darken displays. The test always lasts 10 seconds."))
                 .foregroundStyle(.secondary)
