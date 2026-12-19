@@ -53,8 +53,8 @@ struct AgentHelp: View {
             Text(tr("El teclado y el ratón locales siguen funcionando. No protege la privacidad ni desbloquea el Mac.",
                     "Local input stays active. This does not guarantee privacy or unlock your Mac."))
                 .foregroundStyle(.orange)
-            Text(tr("Para salir, pulsa Control + Mayúsculas + Espacio o abre DimAway y pulsa Restaurar pantallas.",
-                    "To exit, press Control + Shift + Space or open DimAway and click Restore displays."))
+            Text(tr("Para salir, pulsa y suelta Esc cinco veces en tres segundos. Esc queda reservado mientras el modo está activo. También puedes pulsar Control + Mayúsculas + Espacio o Restaurar pantallas.",
+                    "To exit, press and release Esc five times in three seconds. Esc is reserved while active. You can also use Control + Shift + Space or Restore displays."))
         }
         .font(.system(size: 13))
         .padding(18).frame(width: 326, alignment: .leading)
@@ -105,5 +105,33 @@ struct AgentActivity: View {
             .accessibilityIdentifier("agentTestClick")
         }
         .padding(14).background(.white.opacity(0.06), in: RoundedRectangle(cornerRadius: 14))
+    }
+}
+
+struct EmergencyExit: View {
+    var body: some View {
+        HStack(spacing: 12) {
+            Text("Esc × \(EscapeSequence.count)")
+                .font(.system(size: 16, weight: .semibold, design: .rounded))
+                .foregroundStyle(Color(red: 1, green: 0.83, blue: 0.56))
+                .padding(.horizontal, 10).frame(height: 37)
+                .background(.orange.opacity(0.12), in: RoundedRectangle(cornerRadius: 9))
+                .overlay(RoundedRectangle(cornerRadius: 9).stroke(.orange.opacity(0.32)))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(tr("Salida de emergencia", "Emergency exit")).fontWeight(.semibold)
+                Text(tr("Pulsa Esc 5 veces en 3 segundos.", "Press Esc 5 times in 3 seconds."))
+                    .foregroundStyle(.secondary)
+                Text(tr("O Control + Mayúsculas + Espacio", "Or Control + Shift + Space"))
+                    .font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            .fixedSize(horizontal: false, vertical: true)
+        }
+        .font(.system(size: 13))
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(12)
+        .background(.orange.opacity(0.055), in: RoundedRectangle(cornerRadius: 14))
+        .accessibilityElement(children: .combine)
+        .help(tr("Solo durante el modo agente, Esc se reserva para salir. Suelta la tecla entre pulsaciones.",
+                 "Only in Agent mode, Esc is reserved for recovery. Release the key between presses."))
     }
 }

@@ -62,7 +62,7 @@ private final class WakePanel: NSPanel {
 @MainActor
 final class MacDesktop: Desktop {
     var onWake: (() -> Void)?
-    private let space = SpaceShortcut()
+    private let shortcuts = RecoveryShortcuts()
     private var globalSpace = false
     private var panels = [NSPanel]()
     private var assertions = [IOPMAssertionID]()
@@ -168,20 +168,20 @@ final class MacDesktop: Desktop {
             }
             assertions.append(id)
         }
-        space.onRelease = onWake
+        shortcuts.onRelease = onWake
         if behavior == .agent {
             // The desktop, ordinary input and cursor must stay available.
-            guard space.register(.agent) else { endProtection(); return false }
+            guard shortcuts.register(.agent) else { endProtection(); return false }
             return true
         }
-        globalSpace = space.register()
+        globalSpace = shortcuts.register()
         let main = CGMainDisplayID()
         if CGDisplayHideCursor(main) == .success { hiddenCursor = main }
         return true
     }
 
     func endProtection() {
-        space.unregister()
+        shortcuts.unregister()
         globalSpace = false
         panels.forEach { $0.orderOut(nil) }
         panels.removeAll()

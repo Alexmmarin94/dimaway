@@ -23,8 +23,8 @@ private final class AgentTarget: NSView {
 final class AgentOutputTests: XCTestCase {
     @MainActor func testAgentShortcutLeavesUnmodifiedSpaceAvailable() async throws {
         _ = NSApplication.shared
-        let agent = SpaceShortcut()
-        let plain = SpaceShortcut()
+        let agent = RecoveryShortcuts()
+        let plain = RecoveryShortcuts()
         XCTAssertTrue(agent.register(.agent))
         defer { agent.unregister(); plain.unregister() }
         XCTAssertEqual(agent.registered, .agent)
@@ -49,6 +49,41 @@ final class AgentOutputTests: XCTestCase {
         XCTAssertEqual(restores, 1)
         agent.unregister()
         send(2)
+        XCTAssertEqual(restores, 1)
+    }
+
+    @MainActor func testEscapeBurstIsAgentOnlyAndResetsBetweenSessions() async throws {
+        _ = NSApplication.shared
+        let shortcut = RecoveryShortcuts()
+        defer { shortcut.unregister() }
+        var restores = 0
+        shortcut.onRelease = { restores += 1 }
+        func send(_ i: Int, down: Bool = false) throws {
+            var reference: EventRef?
+            let kind = down ? kEventHotKeyPressed : kEventHotKeyReleased
+            XCTAssertEqual(CreateEvent(nil, OSType(kEventClassKeyboard), OSType(kind),
+                                       200 + Double(i) * 0.1, 0, &reference), noErr)
+            let event = try XCTUnwrap(reference)
+            defer { ReleaseEvent(event) }
+            var id = EventHotKeyID(signature: 0x44494D41, id: 3)
+            XCTAssertEqual(SetEventParameter(event, EventParamName(kEventParamDirectObject),
+                                             EventParamType(typeEventHotKeyID),
+                                             MemoryLayout<EventHotKeyID>.size, &id), noErr)
+            _ = SendEventToEventTarget(event, GetApplicationEventTarget())
+        }
+        XCTAssertTrue(shortcut.register(.agent))
+        for i in 1...4 { try send(i) }
+        XCTAssertEqual(restores, 0)
+        shortcut.unregister()
+        XCTAssertTrue(shortcut.register(.agent))
+        for i in 5...12 { try send(i, down: true) }
+        for i in 13...16 { try send(i) }
+        XCTAssertEqual(restores, 0)
+        try send(17)
+        XCTAssertEqual(restores, 1)
+        shortcut.unregister()
+        XCTAssertTrue(shortcut.register(.remote))
+        for i in 18...22 { try send(i) }
         XCTAssertEqual(restores, 1)
     }
 

@@ -8,7 +8,7 @@ final class SpaceShortcutTests: XCTestCase {
     // system keystrokes, changing window focus or requiring Accessibility.
     @MainActor func testReleaseWithoutFocusedWindowAndUnregister() async throws {
         _ = NSApplication.shared
-        let shortcut = SpaceShortcut()
+        let shortcut = RecoveryShortcuts()
         var restores = 0
         shortcut.onRelease = { restores += 1 }
         guard shortcut.register() else {

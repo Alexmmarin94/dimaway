@@ -6,7 +6,7 @@ import DimAwayCore
 
 @MainActor
 final class SampleDesktop: Desktop {
-    let displays = [
+    var displays = [
         Display(id: 1, name: "C27F390", key: "wide", portrait: false),
         Display(id: 2, name: "MSI MP273A", key: "tall", portrait: true)
     ]
@@ -86,6 +86,50 @@ final class RemoteAccessTests: XCTestCase {
         XCTAssertTrue(controller.canStart)
         try render(MethodGuide(), "Methods", width: 342)
         try render(DisplayInfoCard(info: failure, canConfigure: true, openSettings: {}), "MonitorHelp", width: 306)
+    }
+
+    @MainActor func testFourDisplaysScrollToTheLastRowInsideABoundedWindow() async throws {
+        _ = NSApplication.shared
+        let desktop = SampleDesktop()
+        desktop.displays += [
+            Display(id: 3, name: "Studio Display", key: "third", portrait: false),
+            Display(id: 4, name: "Office Display", key: "fourth", portrait: true)
+        ]
+        let controller = AppController()
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        controller.session = Session(desktop: desktop, file: file)
+        await controller.session.inspect()
+        func findScroll(in view: NSView) -> NSScrollView? {
+            if let scroll = view as? NSScrollView { return scroll }
+            for child in view.subviews {
+                if let found = findScroll(in: child) { return found }
+            }
+            return nil
+        }
+        for mode in [AppMode.remote, .agent] {
+            controller.mode = mode
+            let host = NSHostingView(rootView: MainView(model: controller)
+                .environment(\.colorScheme, .dark))
+            let size = host.fittingSize
+            XCTAssertEqual(size.width, 398)
+            XCTAssertLessThan(size.height, 740)
+            let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
+                                  styleMask: [.borderless], backing: .buffered, defer: false)
+            defer { window.orderOut(nil) }
+            window.backgroundColor = NSColor(srgbRed: 0.065, green: 0.074, blue: 0.125, alpha: 1)
+            window.contentView = host
+            window.orderFrontRegardless()
+            host.layoutSubtreeIfNeeded()
+            try await Task.sleep(for: .milliseconds(200))
+            let scroll = try XCTUnwrap(findScroll(in: host))
+            let document = try XCTUnwrap(scroll.documentView)
+            XCTAssertGreaterThan(document.frame.height, scroll.contentSize.height)
+            let bottom = document.frame.height - scroll.contentSize.height
+            scroll.contentView.scroll(to: NSPoint(x: 0, y: bottom))
+            scroll.reflectScrolledClipView(scroll.contentView)
+            XCTAssertEqual(scroll.documentVisibleRect.maxY, document.frame.height, accuracy: 1)
+            XCTAssertEqual(host.frame.height, size.height, accuracy: 1)
+        }
     }
 
     func testDurationsAreExactAndInvalidTimesCannotBeApplied() {

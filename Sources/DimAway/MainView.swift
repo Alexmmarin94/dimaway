@@ -10,8 +10,8 @@ extension Problem {
         case .storage: return tr("No se pudo leer o guardar la copia de recuperación.", "Couldn’t read or save the recovery file.")
         case .noDisplays: return tr("No hay pantallas disponibles.", "No displays available.")
         case .protection: return tr("No se pudo evitar el reposo del Mac.", "Couldn’t keep the Mac awake.")
-        case .agentProtection: return tr("No se pudo reservar el atajo de salida o mantener el Mac despierto. Comprueba los atajos del teclado.",
-                                         "Couldn’t reserve the exit shortcut or keep your Mac awake. Check your keyboard shortcuts.")
+        case .agentProtection: return tr("No se pudieron reservar los atajos de salida o mantener el Mac despierto. Comprueba los atajos del teclado.",
+                                         "Couldn’t reserve the exit shortcuts or keep your Mac awake. Check your keyboard shortcuts.")
         case .agentOutput: return tr("No se pudo mantener el negro en todas las salidas. Se detuvo el modo agente. Puedes probar Acceso remoto.",
                                      "Black output could not be maintained on every display. Agent mode stopped. You can try Remote access.")
         case .coverage: return tr("No se pudieron oscurecer todas las pantallas.", "Couldn’t darken every display.")
@@ -112,6 +112,7 @@ struct MainView: View {
         VStack(spacing: 20) {
             header
             if !restore { modeSelector }
+            if model.agent && state != .pending && state != .restoring { EmergencyExit() }
             if !model.maxSavings && !reports.isEmpty { displayList }
             if let error = model.session.problem {
                 Text(error.message).foregroundStyle(.orange).multilineTextAlignment(.center)
@@ -181,8 +182,8 @@ struct MainView: View {
             if resting {
                 AgentActivity(start: model.session.agentStart)
             } else if state == .idle {
-                Text(tr("Prueba si el agente puede usar el escritorio con los monitores oscuros. Comprueba cada pantalla. El teclado y el ratón siguen activos.",
-                        "Test whether your agent can use the desktop with displays darkened. Check each screen in person. Local input stays active."))
+                Text(tr("El escritorio sigue disponible para el agente. Esc se reserva para salir. Espacio y doble clic siguen funcionando.",
+                        "Your desktop stays available to the agent. Esc is reserved for recovery. Space and double-click still work."))
                     .font(.system(size: 13)).foregroundStyle(muted)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }
@@ -194,16 +195,6 @@ struct MainView: View {
                 .focusable(false)
             } else if state == .idle {
                 sessionControls
-            }
-            if state != .pending && state != .restoring {
-                Label(tr("Control + Mayúsculas + Espacio para volver", "Control + Shift + Space to return"),
-                      systemImage: "keyboard")
-                    .font(.system(size: 13, weight: .medium)).foregroundStyle(accent)
-                    .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
-                Text(tr("Espacio y doble clic siguen funcionando en tus apps.",
-                        "Space and double-click still work in your apps."))
-                    .font(.system(size: 12)).foregroundStyle(muted).multilineTextAlignment(.center)
-                    .fixedSize(horizontal: false, vertical: true)
             }
         }
     }
@@ -292,8 +283,8 @@ struct MainView: View {
             }
             Text(model.settings ? tr("Ajustes", "Settings") : "DimAway")
                 .font(.system(size: 27, weight: .semibold, design: .rounded))
-            Text(model.agent && state == .idle ? tr("Modo agente · Experimental", "Agent mode · Experimental") :
-                 model.maxSavings ? tr("Modo local · Experimental", "Local mode · Experimental") : title).font(.system(size: 14)).foregroundStyle(muted)
+            Text(model.maxSavings ? tr("Modo local · Experimental", "Local mode · Experimental") : title)
+                .font(.system(size: 14)).foregroundStyle(muted)
         }
     }
 
@@ -305,12 +296,21 @@ struct MainView: View {
             if reports.count <= 2 {
                 rows
             } else {
-                ScrollViewReader { reader in
-                    ScrollView { rows }
-                        .frame(height: model.agent ? 152 : 228)
-                        .onChange(of: selectedDisplay) { _, id in
-                            if let id { reader.scrollTo(id, anchor: .center) }
-                        }
+                VStack(spacing: 0) {
+                    ScrollViewReader { reader in
+                        ScrollView { rows }
+                            .frame(height: model.settings ? 198 : 144)
+                            .accessibilityIdentifier("displayScroll")
+                            .scrollIndicators(.visible)
+                            .onChange(of: selectedDisplay) { _, id in
+                                if let id { reader.scrollTo(id, anchor: .center) }
+                            }
+                    }
+                    Divider()
+                    Label(tr("Desplázate para ver las \(reports.count) pantallas",
+                             "Scroll to see all \(reports.count) displays"), systemImage: "arrow.up.arrow.down")
+                        .font(.system(size: 11, weight: .medium)).foregroundStyle(muted)
+                        .frame(height: 24)
                 }
             }
         }
