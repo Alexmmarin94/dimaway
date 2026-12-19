@@ -29,8 +29,8 @@ Las siguientes capacidades proceden de las descripciones publicadas por sus auto
 - **Reposo local.** Ahorro máximo solicita el reposo de todas las pantallas. Puede afectar al acceso remoto. Una app, el teclado o el ratón pueden interrumpirlo.
 - **Monitores distintos.** Se puede conservar el brillo automático en uno y omitir las consultas en otro. La app muestra qué ha podido verificar sin atribuir el fallo a una pieza concreta.
 
-## Qué merece una prueba independiente
+## Prueba experimental en la versión 0.1.6
 
-La petición más interesante para una futura versión es mantener el escritorio visible y operable para un agente o una persona remota mientras la salida física permanece oscura. La capa actual puede aparecer en las capturas, recibir los clics del agente o retirarse con un doble clic automático. Un ajuste de gamma aceptado por macOS tampoco demuestra que el panel se vea negro.
+El [Modo agente](AGENT.md) intenta mantener el escritorio visible y operable para un agente o una persona remota mientras la salida física permanece oscura. La capa de Acceso remoto puede aparecer en las capturas, recibir los clics del agente o retirarse con un doble clic automático. Un ajuste de gamma aceptado por macOS tampoco demuestra que el panel se vea negro.
 
-Antes de ofrecerlo como modo específico habría que verificar simultáneamente la oscuridad de **cada** pantalla física, una captura legible, un clic en la aplicación correcta y la recuperación tras desconectar y volver a conectar el cliente. Probar primero con temporizador y una persona delante del equipo. No modificar la política de bloqueo de macOS. No usar ninguna de estas funciones como garantía de privacidad.
+Para comprobar su compatibilidad hay que verificar simultáneamente la oscuridad de **cada** pantalla física, una captura legible, un clic en la aplicación correcta y la recuperación tras desconectar y volver a conectar el cliente. Probar primero con temporizador y una persona delante del equipo. No modificar la política de bloqueo de macOS. No usar ninguna de estas funciones como garantía de privacidad.

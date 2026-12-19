@@ -603,4 +603,34 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(mac.brightness["wide"], original)
         XCTAssertFalse(mac.protected)
     }
+
+    @MainActor func testAgentRequiresJournalBeforeOutputChange() async throws {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file.appendingPathComponent("session.json"))
+        await session.inspect()
+        try Data().write(to: file)
+        mac.onGamma = { XCTFail("Should not write color without a journal") }
+        await session.start(modes: [:], length: .quickTest, behavior: .agent)
+        XCTAssertEqual(session.problem, .storage)
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertTrue(mac.writes.isEmpty)
+        XCTAssertFalse(mac.protected)
+    }
+
+    @MainActor func testAgentDisconnectDuringReadKeepsRemovedDisplayBackup() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        mac.onRead = { mac.displays = [wide] }
+        await session.start(modes: [:], length: .unlimited, behavior: .agent)
+        XCTAssertEqual(session.phase, .pending)
+        XCTAssertEqual(mac.gamma["wide"], table)
+        XCTAssertTrue(mac.writes.isEmpty)
+        XCTAssertFalse(mac.protected)
+        XCTAssertNil(session.agentStart)
+        mac.displays = [wide, tall]
+        await session.restore()
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertEqual(mac.gamma["tall"], table)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: file.path))
+    }
 }

@@ -10,9 +10,17 @@ extension Report {
         case .lost: return tr("Cambió la salida de color", "Color output changed")
         case .verified:
             if gammaRestored == true {
-                return tr("Color restaurado", "Color restored")
+                let color = tr("Color restaurado", "Color restored")
+                if original == nil {
+                    return color + tr(" · Brillo sin cambios", " · Brightness unchanged")
+                }
+                return color + " · " + summary
             }
-            return tr("Salida de color a cero", "Color output set to zero")
+            let color = tr("Salida de color a cero", "Color output set to zero")
+            if probe != nil && original == nil {
+                return color + tr(" · Brillo sin cambios", " · Brightness unchanged")
+            }
+            return color
         case nil:
             if checking { return summary }
             if original != nil { return summary }
@@ -21,7 +29,7 @@ extension Report {
     }
 
     var agentWarning: Bool {
-        output == .rejected || output == .unavailable || output == .lost ||
+        (probe != nil && original == nil) || output == .rejected || output == .unavailable || output == .lost ||
         brightnessRestored == false || gammaRestored == false || minimumVerified == false
     }
 }

@@ -84,11 +84,30 @@ final class AgentOutputTests: XCTestCase {
         do {
             XCTAssertTrue(mac.readGamma(screen)?.isBlack == true)
             XCTAssertEqual(NSApp.windows.filter(\.isVisible).count, initialWindows)
+            @MainActor func sampleWindow() async throws -> NSColor {
+                try await Task.sleep(for: .milliseconds(300))
+                let content = try await SCShareableContent.currentProcess
+                let source = try XCTUnwrap(content.windows.first { $0.windowID == CGWindowID(window.windowNumber) })
+                let filter = SCContentFilter(desktopIndependentWindow: source)
+                let config = SCStreamConfiguration()
+                config.width = 240
+                config.height = 180
+                config.showsCursor = false
+                let capture = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
+                return try XCTUnwrap(NSBitmapImageRep(cgImage: capture).colorAt(x: 120, y: 90)?.usingColorSpace(.deviceRGB))
+            }
+            let initial = try await sampleWindow()
+            XCTAssertGreaterThan(initial.redComponent, 0.6)
+            XCTAssertLessThan(initial.greenComponent, 0.3)
             for count in 1...2 {
                 let click = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseDown, location: NSPoint(x: 100, y: 90),
                     modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
                     windowNumber: window.windowNumber, context: nil, eventNumber: count, clickCount: count, pressure: 1))
                 window.sendEvent(click)
+                let release = try XCTUnwrap(NSEvent.mouseEvent(with: .leftMouseUp, location: NSPoint(x: 100, y: 90),
+                    modifierFlags: [], timestamp: ProcessInfo.processInfo.systemUptime,
+                    windowNumber: window.windowNumber, context: nil, eventNumber: count, clickCount: count, pressure: 0))
+                window.sendEvent(release)
             }
             let space = try XCTUnwrap(NSEvent.keyEvent(with: .keyDown, location: .zero, modifierFlags: [],
                 timestamp: ProcessInfo.processInfo.systemUptime, windowNumber: window.windowNumber,
@@ -97,16 +116,7 @@ final class AgentOutputTests: XCTestCase {
             XCTAssertEqual(target.clicks, 2)
             XCTAssertEqual(target.spaces, 1)
             window.displayIfNeeded()
-            try await Task.sleep(for: .milliseconds(300))
-            let content = try await SCShareableContent.currentProcess
-            let source = try XCTUnwrap(content.windows.first { $0.windowID == CGWindowID(window.windowNumber) })
-            let filter = SCContentFilter(desktopIndependentWindow: source)
-            let config = SCStreamConfiguration()
-            config.width = 240
-            config.height = 180
-            config.showsCursor = false
-            let capture = try await SCScreenshotManager.captureImage(contentFilter: filter, configuration: config)
-            let pixel = try XCTUnwrap(NSBitmapImageRep(cgImage: capture).colorAt(x: 120, y: 90)?.usingColorSpace(.deviceRGB))
+            let pixel = try await sampleWindow()
             XCTAssertGreaterThan(pixel.greenComponent, 0.6)
             XCTAssertLessThan(pixel.redComponent, 0.3)
             XCTAssertEqual(session.phase, .active)

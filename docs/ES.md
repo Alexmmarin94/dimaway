@@ -10,12 +10,14 @@ Si vas a actualizar, sal de DimAway y acepta reemplazar la versión anterior al 
 
 **Acceso remoto** conserva la señal de vídeo y se selecciona al abrir la app. Úsalo si vas a conectarte con Chrome Remote Desktop. **Ahorro máximo** pide a macOS el reposo de todas las pantallas, con independencia de DDC/CI. Utiliza este modo experimental solo con el Mac a mano.
 
-### Los mismos dos botones en ambos modos
+**Modo agente** intenta oscurecer la salida física mientras el escritorio queda disponible para el control remoto. Pruébalo primero con alguien junto al Mac. En este modo, Espacio y doble clic se usan en las aplicaciones. Para volver pulsa **Control + Mayúsculas + Espacio** o **Restaurar pantallas**. [Prueba del modo agente paso a paso](AGENT.md).
+
+### Los mismos dos botones en los tres modos
 
 Ambos botones están disponibles desde que se detectan las pantallas, aunque aún se esté leyendo el brillo. Puedes empezar directamente sin hacer una prueba previa.
 
 - **Probar 10 segundos** inicia una sesión de diez segundos en el modo elegido. No cambia la duración guardada.
-- **Activar descanso** utiliza la **Duración** que aparece encima de los botones. Por defecto es **Hasta que vuelva**. Pulsa en esa fila para elegir 15 minutos, 1 hora, 8 horas o introducir horas, minutos y segundos y pulsar **Aplicar**. Elige **Hasta que vuelva** para cancelar el temporizador de sesiones futuras. Cada modo recuerda su propio ajuste.
+- **Activar descanso** utiliza la **Duración** que aparece encima de los botones. Por defecto es **Hasta que vuelva** en Acceso remoto y Ahorro máximo. El Modo agente empieza con **1 minuto**. Pulsa en esa fila para elegir 15 minutos, 1 hora, 8 horas o introducir horas, minutos y segundos y pulsar **Aplicar**. Elige **Hasta que vuelva** para cancelar el temporizador de sesiones futuras. Cada modo recuerda su propio ajuste.
 
 ### Ahorro máximo
 
@@ -105,12 +107,13 @@ En Acceso remoto, el ahorro se limita al brillo mínimo verificable con señal a
 
 El mensaje **Gesto recibido** solo confirma que llegó la pulsación o el doble clic. La app no distingue un gesto local de uno remoto. Si vuelve por tiempo, no se considera un gesto válido.
 
-Durante el descanso, un panel en cada pantalla recoge los clics. Puede impedir que una automatización controle el ratón del escritorio o un doble clic automatizado puede activar la restauración. Los agentes que usan capturas pueden ver la capa. Si macOS bloquea la sesión por su política de seguridad, necesitarás desbloquearla de la forma habitual.
+En Acceso remoto, un panel en cada pantalla recoge los clics. Puede impedir que una automatización controle el ratón del escritorio o un doble clic automatizado puede activar la restauración. Los agentes que usan capturas pueden ver la capa. Si macOS bloquea la sesión por su política de seguridad, necesitarás desbloquearla de la forma habitual.
 
 ## Recuperación
 
-- **Espacio** — pulsa y suelta la tecla sin modificadores.
-- **Doble clic** — hazlo en cualquier pantalla con el botón principal del ratón.
+- **Modo agente** — usa **Control + Mayúsculas + Espacio** o el botón **Restaurar pantallas**.
+- **Espacio en Acceso remoto** — pulsa y suelta la tecla sin modificadores.
+- **Doble clic en Acceso remoto** — hazlo en cualquier pantalla con el botón principal del ratón.
 - **Otra vía** — vuelve a abrir DimAway. Si la app ya está en ejecución, se solicita la restauración.
 - **Después de un cierre inesperado** — abre DimAway de nuevo. Si faltan pantallas, selecciona el Mac en el KVM, reconéctalas por los mismos puertos y pulsa **Restaurar pantallas**. Una misma salida puede tener otro identificador después de cambiar el cableado.
 - **Si el brillo sigue bajo** — usa los controles físicos. Si la gamma sigue negra, cierra la app y vuelve a abrirla. Como último recurso ante una tabla que sigue a cero, DimAway pide a macOS recargar ColorSync, lo que puede afectar a otras pantallas.

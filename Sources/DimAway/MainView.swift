@@ -97,7 +97,9 @@ struct MainView: View {
     private var title: String {
         switch state {
         case .starting: return tr("Preparando descanso…", "Preparing displays…")
-        case .active: return tr("Descanso activado", "Displays darkened")
+        case .active:
+            return model.agent ? tr("Modo agente activo", "Agent mode active")
+                               : tr("Descanso activado", "Displays darkened")
         case .restoring: return tr("Restaurando…", "Restoring…")
         case .pending: return tr("Recuperación pendiente", "Recovery pending")
         case .idle:
@@ -177,10 +179,10 @@ struct MainView: View {
     private var agentControls: some View {
         VStack(spacing: 15) {
             if resting {
-                AgentActivity(start: model.agentStart)
+                AgentActivity(start: model.session.agentStart)
             } else if state == .idle {
-                Text(tr("El agente puede usar el escritorio mientras se oscurecen los monitores. Comprueba ambas pantallas. El teclado y el ratón siguen activos.",
-                        "Your agent can use the desktop while displays darken. Check each screen in person. Local keyboard and mouse input stay active."))
+                Text(tr("Prueba si el agente puede usar el escritorio con los monitores oscuros. Comprueba cada pantalla. El teclado y el ratón siguen activos.",
+                        "Test whether your agent can use the desktop with displays darkened. Check each screen in person. Local input stays active."))
                     .font(.system(size: 13)).foregroundStyle(muted)
                     .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
             }

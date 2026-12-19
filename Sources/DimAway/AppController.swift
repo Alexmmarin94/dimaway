@@ -29,7 +29,6 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
     @Published var mode: AppMode = .remote
     var maxSavings: Bool { mode == .savings }
     var agent: Bool { mode == .agent }
-    private(set) var agentStart: Date?
     private var sleepScreens: [Display] = []
     private var knownLayout: [ScreenLayout]?
     private let directory = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -238,15 +237,10 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
     }
 
     private func sessionChanged() {
-        if running && agent && agentStart == nil && session.reports.allSatisfy({ $0.output == .verified && $0.gammaRestored == nil }),
-           session.phase == .starting || session.phase == .active {
-            agentStart = Date()
-        }
         objectWillChange.send()
         guard session.phase == .idle || session.phase == .pending else { return }
         if running {
             running = false
-            agentStart = nil
             if !quitting && !rescanNeeded { session.resumeChecks(modes: modes) }
             let timed = length.limit != nil
             let recovered = session.phase == .idle && session.problem == nil && !rescanNeeded

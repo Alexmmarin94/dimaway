@@ -62,6 +62,7 @@ public final class Session {
     private var backups = [String: Backup]()
     private var loaded = false
 
+    public private(set) var agentStart: Date?
     public private(set) var behavior: Blackout = .remote
     public var isCovered: Bool { behavior == .remote && protected && !cancelled }
     public private(set) var phase: Phase = .idle { didSet { changed?() } }
@@ -320,6 +321,7 @@ public final class Session {
             reports[index].visual = .gamma
         }
         // Time starts after the last output changes, before slow DDC reads.
+        agentStart = Date()
         armTimer(length)
         monitorOutputs(screens)
         changed?()
@@ -404,6 +406,7 @@ public final class Session {
     }
 
     private func release() {
+        agentStart = nil
         outputMonitor?.cancel()
         outputMonitor = nil
         timer?.cancel()
