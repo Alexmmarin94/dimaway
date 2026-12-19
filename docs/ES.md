@@ -1,6 +1,43 @@
-# DimAway en tu Mac
+# DimAway para Mac
 
-DimAway permite comparar métodos de oscurecimiento en cada pantalla. No necesita cuentas, conexión a Internet ni instalar m1ddc. No cambia la contraseña, la política de bloqueo o los ajustes permanentes de energía. **Durante el descanso en Acceso remoto, DimAway reserva Espacio para volver. El resto del teclado puede seguir enviando pulsaciones a otras aplicaciones.**
+**Deja que tu agente de IA trabaje de noche sin iluminar la habitación.**
+
+DimAway es una app gratuita y de código abierto para quienes dejan un **Mac mini** en marcha. Oscurece los monitores mientras el Mac sigue trabajando. En **Modo agente**, los agentes y las aplicaciones de escritorio remoto compatibles pueden seguir viendo y usando el escritorio.
+
+![Ilustración del Modo agente. Los dos monitores del Mac mini se oscurecen mientras en el portátil remoto se siguen completando tareas.](images/AgentDemo.svg)
+
+**[Descargar para Mac](https://github.com/Alexmmarin94/dimaway/releases/download/v0.1.11/DimAway.dmg)** · [Todas las versiones](https://github.com/Alexmmarin94/dimaway/releases) · [English](../README.md)
+
+Mac con chip de Apple · macOS 14 o posterior · Disponible en inglés y español · Sin registro
+
+## Por qué existe el Modo agente
+
+Imagina que dejas a un agente probando una compra en tu web. Necesita leer la página, rellenar campos y pulsar botones. Si cubres el escritorio con una ventana negra, el agente puede ver esa misma ventana en sus capturas. Si pones las pantallas en reposo, puedes perder la conexión remota.
+
+**El Modo agente oscurece la imagen que reciben los monitores y deja las ventanas a disposición del agente.** En una prueba con un Mac mini y dos monitores, ambos se oscurecieron mientras el escritorio seguía visible en Chrome Remote Desktop. El doble clic funcionó a distancia sin devolver la imagen a los monitores.
+
+## Qué modo elegir
+
+| Modo | Cuándo usarlo |
+| --- | --- |
+| **Modo agente** | Trabaja a distancia o deja que un agente navegue con los monitores oscuros. Espacio y doble clic siguen funcionando en las apps. Para recuperar la imagen, pulsa **Esc 5 veces en 3 segundos**. |
+| **Acceso remoto** | Deja una tarea en marcha y vuelve a comprobarla más tarde. La vista remota también puede quedar negra. **Espacio** o **doble clic** devuelven la imagen en ambos sitios. |
+| **Ahorro máximo** | Deja que se exporte un vídeo mientras estás cerca. DimAway pide a macOS que ponga las pantallas en reposo. Puedes perder la conexión remota y el Mac puede bloquearse. |
+
+<p align="center">
+  <a href="images/AgentMode.png"><img src="images/AgentMode.png" width="31%" align="top" alt="Modo agente con el aviso de emergencia y el temporizador"></a>
+  <a href="images/RemoteAccess.png"><img src="images/RemoteAccess.png" width="31%" align="top" alt="Acceso remoto con dos monitores de distinto brillo"></a>
+  <a href="images/MaxSavings.png"><img src="images/MaxSavings.png" width="31%" align="top" alt="Ahorro máximo con el aviso sobre la conexión remota"></a>
+</p>
+<p align="center"><em>Capturas de la app en inglés con lecturas de ejemplo. Pulsa una imagen para ampliarla.</em></p>
+
+## Un Mac con varios monitores
+
+DimAway detecta cada pantalla. Cuando el monitor lo permite, baja el brillo físico al mínimo y lo restaura al volver. Si un adaptador o un conmutador impide regularlo, el icono **ⓘ** te explica por qué ese monitor puede seguir emitiendo luz.
+
+Puedes elegir cuánto dura cada sesión y probar cualquier modo durante diez segundos. DimAway funciona en tu Mac sin grabar la pantalla ni cambiar las reglas de bloqueo. Para usarlo a distancia necesitas tu cliente de escritorio remoto habitual.
+
+[Instalación](#instalación-en-mac-con-chip-de-apple-y-macos-14-o-posterior) · [Probar el Modo agente](AGENT.md) · [Chrome Remote Desktop](#chrome-remote-desktop) · [Recuperación](#recuperación)
 
 ## Instalación en Mac con chip de Apple y macOS 14 o posterior
 
@@ -49,6 +86,8 @@ Ambos botones están disponibles desde que se detectan las pantallas, aunque aú
 
 ## Uso diario con Acceso remoto
 
+En este modo, las demás teclas pueden llegar a las aplicaciones mientras las pantallas están oscuras.
+
 Abre DimAway. La aplicación detecta las pantallas y elige un método para cada una. Por defecto intenta reducir el brillo al mínimo en cada monitor identificado. El ajuste se llama **Brillo mínimo + negro (auto)**. La app respeta los cambios que hayas guardado. En la ventana principal tienes juntos **Probar 10 segundos** y **Activar descanso**. Para recuperar la imagen pulsa y suelta **Espacio** o haz **doble clic en cualquier pantalla**. Basta con una de las dos acciones.
 
 ## Prueba opcional
@@ -73,6 +112,8 @@ En **Ajustes → ¿Qué hace cada método?** puedes comparar las cuatro opciones
 
 El cambio se guarda inmediatamente. Mientras aparezca **Comprobando brillo…** puedes cambiar de método, pulsar **Listo** o iniciar el descanso. Solo se vuelve a consultar el monitor modificado. Las respuestas antiguas se descartan. **Detectar de nuevo** actualiza todas las pantallas.
 
+<img src="images/Methods.png" width="340" alt="Comparativa de métodos para cada monitor">
+
 ## Por qué dos pantallas pueden verse distintas
 
 Pasa el cursor por **ⓘ** para leer un resumen o pulsa el icono para ver el diagnóstico y la limitación. Desde la ficha puedes abrir **Ajustes de pantalla** si la app ha podido identificar ese monitor de forma única. El color naranja indica que alguna operación ha fallado o ha quedado sin confirmar.
@@ -85,6 +126,8 @@ El Mac puede enviar vídeo y reconocer el modelo sin conseguir enviar órdenes d
 | **Samsung C27F390** · Solo imagen · Brillo sin cambios · ⓘ Falló el envío DDC/CI | El Mac detectó el monitor, pero falló el envío de la consulta. Sin conocer el valor que debería restaurar, DimAway deja intacto el brillo. En un LCD la luz puede atravesar los píxeles negros y hacer que parezcan grises. Si **HDMI alternativo** también falla, elige **Capa negra** solo en esa pantalla para evitar consultas innecesarias. |
 
 Si al poner el brillo a cero desde el menú del propio Samsung desaparece el gris, la retroiluminación explica la diferencia. **Capa negra** conserva el nivel que elijas en el monitor. La app no puede automatizar ese ajuste mientras falle la comunicación. El mensaje de envío por sí solo no permite distinguir entre un problema del puerto, del adaptador, del conmutador o del monitor, ni implica que todos los C27F390 tengan esa limitación.
+
+<img src="images/MonitorHelp.png" width="306" alt="Ayuda de un monitor con brillo sin cambios">
 
 ## Resultados de la detección
 

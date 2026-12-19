@@ -1,0 +1,151 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 1080 352" width="1080" height="352" role="img" aria-labelledby="title description">
+  <title id="title">DimAway in Agent mode</title>
+  <desc id="description">Two monitors on a Mac mini go dark. On a remote laptop the same desktop stays visible while an agent completes a checklist.</desc>
+  <style>
+    /* Without animation the illustration shows the final state. */
+    .local { opacity: 0 }
+    @media (prefers-reduced-motion: no-preference) {
+      .local { animation: dim 4.8s both }
+      .pointer { animation: click 4.8s both }
+      .second { animation: check 4.8s both }
+      .third { animation: finish 4.8s both }
+      .signal { animation: move 4.8s both }
+    }
+    @keyframes dim { 0%,19% {opacity:1} 36%,100% {opacity:0} }
+    @keyframes click {
+      0%,35% {transform:translate(24px,-15px)}
+      49%,57% {transform:translate(0,-29px)}
+      70%,79% {transform:translate(0,0)}
+      100% {transform:translate(30px,8px)}
+    }
+    @keyframes check {0%,51% {opacity:0} 55%,100% {opacity:1}}
+    @keyframes finish {0%,72% {opacity:0} 76%,100% {opacity:1}}
+    @keyframes move {0% {stroke-dashoffset:108} 100% {stroke-dashoffset:0}}
+  </style>
+  <defs>
+    <linearGradient id="sky" x2="0" y2="1">
+      <stop stop-color="#0e1233"/><stop offset=".48" stop-color="#323d79"/>
+      <stop offset=".78" stop-color="#777cc1"/><stop offset="1" stop-color="#f8b8b2"/>
+    </linearGradient>
+    <radialGradient id="glow">
+      <stop stop-color="#a8adff" stop-opacity=".45"/><stop offset="1" stop-color="#a8adff" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="desk" x2="0" y2="1">
+      <stop stop-color="#292e55"/><stop offset=".03" stop-color="#242b52"/>
+      <stop offset="1" stop-color="#0f1231"/>
+    </linearGradient>
+    <linearGradient id="screen" x2=".95" y2=".6">
+      <stop stop-color="#111525"/><stop offset="1" stop-color="#050610"/>
+    </linearGradient>
+    <linearGradient id="aluminum">
+      <stop stop-color="#747eab"/><stop offset=".08" stop-color="#d6dcf8"/>
+      <stop offset=".5" stop-color="#bbc4e8"/><stop offset=".93" stop-color="#d6ddff"/>
+      <stop offset="1" stop-color="#7e8abc"/>
+    </linearGradient>
+    <linearGradient id="stand" x2="0" y2="1">
+      <stop stop-color="#505d91"/><stop offset="1" stop-color="#c5cff2"/>
+    </linearGradient>
+    <linearGradient id="wall" x2="0" y2="1">
+      <stop stop-color="#374493"/><stop offset=".57" stop-color="#afbcff"/>
+      <stop offset=".81" stop-color="#ffcebf"/><stop offset="1" stop-color="#eb9ea8"/>
+    </linearGradient>
+    <path id="star" d="M0 -7Q.9 -.8 6 0Q.9 .8 0 7Q-.9 .8 -6 0Q-.9 -.8 0 -7" fill="#e1e6ff"/>
+    <g id="stars" fill="#c1cdff">
+      <circle cx="13" cy="48" r="1.5"/><circle cx="56" cy="23" r=".9"/><circle cx="94" cy="37" r="1.8"/>
+      <circle cx="118" cy="10" r="1"/><circle cx="146" cy="45" r="1"/><circle cx="174" cy="35" r="1.2"/>
+      <circle cx="210" cy="61" r="1.8"/><circle cx="265" cy="20" r="1.1"/><circle cx="312" cy="49" r=".9"/>
+      <circle cx="49" cy="108" r=".9"/><circle cx="74" cy="86" r="1.2"/><circle cx="251" cy="106" r="1.4"/>
+    </g>
+    <path id="pine" d="M0 0l-7 25h3l-7 17h4l-9 19h13v9h6v-9h13l-9-19h4L4 25h3Z"/>
+    <g id="grove" fill="#181d42">
+      <use xlink:href="#pine"/><use xlink:href="#pine" transform="translate(20 18) scale(.8)"/>
+      <use xlink:href="#pine" transform="translate(35 29) scale(.65)"/>
+      <use xlink:href="#pine" transform="translate(48 21) scale(.8)"/>
+    </g>
+    <g id="backdrop">
+      <rect width="300" height="172" rx="4" fill="url(#wall)"/>
+      <path d="M0 100L38 123 61 115 108 139 142 122 165 136 208 112 238 121 300 92V172H0Z" fill="#8485c5"/>
+      <path d="M0 124L65 148 113 144 153 160 185 142 240 136 300 107V172H0Z" fill="#505497"/>
+      <path d="M0 126Q71 161 173 163Q247 158 300 127V172H0Z" fill="#282d6a"/>
+      <use xlink:href="#star" transform="translate(36 57) scale(.65)"/>
+      <use xlink:href="#star" transform="translate(268 33) scale(.48)"/>
+      <g fill="#e6ecff"><circle cx="56" cy="25" r="1.5"/><circle cx="251" cy="61" r="1.5"/><circle cx="22" cy="31" r="1"/></g>
+    </g>
+    <path id="cursor" d="M0 0L2 25 8 19 14 29 19 26 13 16 22 15Z" stroke="#121832" stroke-width="1.8" stroke-linejoin="round" fill="white"/>
+    <g id="check">
+      <circle r="8" fill="#68e4c3"/>
+      <path d="M-3.5 0L-1 2.5 4 -3" stroke="#122946" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+    </g>
+    <g id="desktop">
+      <use xlink:href="#backdrop"/>
+      <rect x="61" y="24" width="178" height="130" rx="11" fill="#171c3a" stroke="#b0baf7"/>
+      <g fill="#acbafa"><circle cx="76" cy="38" r="3"/><circle cx="87" cy="38" r="3"/><circle cx="98" cy="38" r="3"/></g>
+      <path d="M62 50H238" stroke="#414669"/>
+      <g stroke="#c3cfec" stroke-width="6" stroke-linecap="round">
+        <path d="M108 73H211M108 102H184M108 131H197"/>
+      </g>
+      <g fill="none" stroke="#6875a7" stroke-width="2">
+        <circle cx="87" cy="102" r="7"/><circle cx="87" cy="131" r="7"/>
+      </g>
+      <use xlink:href="#check" x="87" y="73"/>
+    </g>
+    <clipPath id="frame"><rect width="1080" height="352" rx="24"/></clipPath>
+    <clipPath id="portrait"><rect x="43" y="68" width="100" height="166" rx="4"/></clipPath>
+  </defs>
+  <g clip-path="url(#frame)">
+    <rect width="1080" height="352" fill="url(#sky)"/>
+    <circle cx="545" cy="135" r="215" fill="url(#glow)"/>
+    <use xlink:href="#stars"/><use xlink:href="#stars" x="264" y="5"/>
+    <use xlink:href="#stars" x="553" y="10"/><use xlink:href="#stars" x="781" y="-6"/>
+    <use xlink:href="#star" x="212" y="22"/><use xlink:href="#star" x="487" y="71"/>
+    <use xlink:href="#star" x="726" y="42"/><use xlink:href="#star" x="1008" y="56"/>
+    <path d="M0 195L150 188 269 218 402 193 498 230 589 206 671 226 820 164 902 226 1080 186V320H0Z" fill="#424f93"/>
+    <path d="M0 205L172 246 370 215 508 260 563 243 626 257 742 210 923 242 1080 200V305H0Z" fill="#2c366e"/>
+    <path d="M0 231Q548 298 1080 224V310H0Z" fill="#1e2654"/>
+    <use xlink:href="#grove" transform="translate(11 180) scale(1.6)"/>
+    <use xlink:href="#grove" transform="translate(1067 174) scale(-1.7 1.7)"/>
+    <use xlink:href="#grove" transform="translate(499 228) scale(.76)"/>
+    <use xlink:href="#grove" transform="translate(623 212) scale(-1.04 1.04)"/>
+    <path d="M0 269H1080V352H0Z" fill="url(#desk)"/>
+    <g fill="#090b24" opacity=".8">
+      <ellipse cx="249" cy="296" rx="223" ry="12"/><ellipse cx="836" cy="296" rx="203" ry="10"/>
+    </g>
+    <!-- Connected displays and a compact desktop Mac. -->
+    <path d="M81 226H105L108 280H78ZM291 226H330L335 280H286Z" fill="url(#stand)"/>
+    <path d="M58 284L76 277H110L128 284V287H58ZM242 284L282 277H339L379 284V287H242Z" fill="url(#aluminum)"/>
+    <g fill="#080a17" stroke="#929ace" stroke-width="2">
+      <rect x="35" y="60" width="116" height="182" rx="10"/><rect x="153" y="57" width="316" height="188" rx="10"/>
+    </g>
+    <g fill="url(#screen)"><rect x="43" y="68" width="100" height="166" rx="4"/><rect x="161" y="65" width="300" height="172" rx="4"/></g>
+    <g class="local">
+      <g clip-path="url(#portrait)"><use xlink:href="#backdrop" x="-76" y="62"/></g>
+      <use xlink:href="#desktop" x="161" y="65"/>
+      <use xlink:href="#cursor" x="275" y="181"/>
+    </g>
+    <rect x="86" y="303" width="92" height="6" rx="3" fill="#080b1b"/>
+    <path d="M83 263H181Q190 263 191 274V297Q191 304 183 304H81Q73 304 73 297V274Q74 263 83 263" fill="url(#aluminum)"/>
+    <path d="M75 270Q76 262 84 262H180Q188 262 189 270Z" fill="#eef0ff"/>
+    <path d="M97 287h6m7 0h6" stroke="#121629" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="166" cy="287" r="2.5" fill="#20274a"/><circle cx="146" cy="287" r="2" fill="white"/>
+    <!-- Moon and connection between the physical displays and the remote view. -->
+    <path class="signal" d="M470 154H667" stroke="#cedaff" stroke-width="3" stroke-linecap="round" stroke-dasharray="2 10"/>
+    <circle cx="567" cy="154" r="58" fill="url(#glow)"/>
+    <circle cx="567" cy="154" r="40" fill="#23285e" stroke="#aab9ff" stroke-width="1.5"/>
+    <path d="M561 133a22 22 0 1 0 26 26 21 21 0 0 1-26-26Z" fill="#e3eaff"/>
+    <use xlink:href="#star" x="579" y="142"/><use xlink:href="#star" transform="translate(570 131) scale(.49)"/>
+    <!-- The laptop continues to show the same desktop. -->
+    <rect x="667" y="84" width="336" height="205" rx="15" fill="#080a17" stroke="#ccd4fd" stroke-width="2.5"/>
+    <g transform="translate(677 94) scale(1.05333)">
+      <use xlink:href="#desktop"/>
+      <use class="second" xlink:href="#check" x="87" y="102"/>
+      <use class="third" xlink:href="#check" x="87" y="131"/>
+      <g transform="translate(90 131)">
+        <use xlink:href="#cursor" class="pointer"/>
+      </g>
+    </g>
+    <path d="M810 93H860V99Q860 103 854 103H816Q810 103 810 99Z" fill="#080a17"/>
+    <path d="M635 282H1035V288Q1031 297 1013 297H657Q639 297 635 288Z" fill="url(#stand)"/>
+    <rect x="635" y="282" width="400" height="6" rx="2" fill="url(#aluminum)"/>
+    <path d="M802 282H868Q868 288 860 288H810Q802 288 802 282" fill="#7d89b3"/>
+  </g>
+</svg>
