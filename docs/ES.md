@@ -1,16 +1,20 @@
 # DimAway en tu Mac
 
-Esta versión experimental permite comparar métodos de oscurecimiento en cada pantalla. No necesita cuentas, conexión a Internet ni instalar m1ddc. No cambia la contraseña, la política de bloqueo o los ajustes permanentes de energía. **Durante el descanso en Acceso remoto, DimAway reserva Espacio para volver. El resto del teclado puede seguir enviando pulsaciones a otras aplicaciones.**
+DimAway permite comparar métodos de oscurecimiento en cada pantalla. No necesita cuentas, conexión a Internet ni instalar m1ddc. No cambia la contraseña, la política de bloqueo o los ajustes permanentes de energía. **Durante el descanso en Acceso remoto, DimAway reserva Espacio para volver. El resto del teclado puede seguir enviando pulsaciones a otras aplicaciones.**
 
 ## Instalación en Mac con chip de Apple y macOS 14 o posterior
 
-Si vas a actualizar, sal de DimAway y acepta reemplazar la versión anterior al copiar la nueva. Abre **DimAway.dmg**, arrastra **DimAway** a **Aplicaciones** y abre la app desde ahí. La versión de prueba tiene firma local y aún no está notarizada por Apple. macOS puede impedir la primera apertura. Si confías en el origen de la descarga, cierra el aviso con **Listo** y busca **Abrir igualmente** en **Ajustes del Sistema → Privacidad y seguridad** tras intentar abrirla. macOS controla ese aviso. Consulta la [guía de Apple](https://support.apple.com/es-es/102445).
+Si vas a actualizar, sal de DimAway y acepta reemplazar la versión anterior al copiar la nueva. Abre **DimAway.dmg**, arrastra **DimAway** a **Aplicaciones** y abre la app desde ahí.
+
+Consulta la firma de la versión en [Descargas de GitHub](https://github.com/Alexmmarin94/dimaway/releases). Si indica **Firma local**, Apple aún no ha notarizado esa descarga. macOS puede impedir la primera apertura. Si confías en el origen de la descarga, cierra el aviso con **Listo** y busca **Abrir igualmente** en **Ajustes del Sistema → Privacidad y seguridad** tras intentar abrirla. macOS controla ese aviso. Consulta la [guía de Apple](https://support.apple.com/es-es/102445). [Cómo se firma DimAway para distribuirla](APPLE.md).
 
 ## Elige el modo en la ventana principal
 
-**Acceso remoto** conserva la señal de vídeo y se selecciona al abrir la app. Úsalo si vas a conectarte con Chrome Remote Desktop. **Ahorro máximo** pide a macOS el reposo de todas las pantallas, con independencia de DDC/CI. Utiliza este modo experimental solo con el Mac a mano.
+**Acceso remoto** conserva la señal de vídeo y se selecciona al abrir la app. La imagen de Chrome Remote Desktop también puede quedar negra hasta que pulses Espacio o hagas doble clic. **Ahorro máximo** pide a macOS el reposo de todas las pantallas, con independencia de DDC/CI. Utiliza este modo experimental solo con el Mac a mano.
 
-**Modo agente** intenta oscurecer la salida física mientras el escritorio queda disponible para el control remoto. Pruébalo primero con alguien junto al Mac. En este modo, Espacio y doble clic se usan en las aplicaciones. Para volver pulsa **Control + Mayúsculas + Espacio** o **Restaurar pantallas**. [Prueba del modo agente paso a paso](AGENT.md).
+**Modo agente** intenta oscurecer la salida física mientras el escritorio queda disponible para el control remoto. Pruébalo primero con alguien junto al Mac. En este modo, Espacio y doble clic se usan en las aplicaciones. Para volver, **pulsa y suelta Esc 5 veces en 3 segundos**. También puedes usar **Control + Mayúsculas + Espacio** o **Restaurar pantallas**. La app muestra el aviso antes y durante la sesión. Mientras esté activa, Esc sin modificadores queda reservado para la salida. [Prueba del modo agente paso a paso](AGENT.md).
+
+Con tres o más monitores, desplázate dentro de la lista en **Acceso remoto**, **Modo agente** o **Ajustes**. Podrás ver la cuarta pantalla y las siguientes sin que la ventana siga creciendo. Los botones se quedan en su sitio.
 
 ### Los mismos dos botones en los tres modos
 
@@ -111,7 +115,7 @@ En Acceso remoto, un panel en cada pantalla recoge los clics. Puede impedir que 
 
 ## Recuperación
 
-- **Modo agente** — usa **Control + Mayúsculas + Espacio** o el botón **Restaurar pantallas**.
+- **Modo agente** — pulsa **Esc 5 veces en 3 segundos** en el teclado del Mac, aunque se haya perdido la conexión remota. Si usas un KVM, selecciona el Mac. También tienes **Control + Mayúsculas + Espacio** o el botón **Restaurar pantallas**.
 - **Espacio en Acceso remoto** — pulsa y suelta la tecla sin modificadores.
 - **Doble clic en Acceso remoto** — hazlo en cualquier pantalla con el botón principal del ratón.
 - **Otra vía** — vuelve a abrir DimAway. Si la app ya está en ejecución, se solicita la restauración.

@@ -11,7 +11,7 @@
 | [Mac mini conectado a un proyector por HDMI](https://apple.stackexchange.com/questions/259193) | El acceso remoto da una pantalla negra hasta encender el proyector. Es un caso histórico de macOS Sierra. Ilustra por qué hay que probar una conexión nueva con el equipo en el estado en que se dejará. |
 | [Mac mini con monitor HDMI y Codex](https://github.com/openai/codex/issues/42911) y [otro caso en Mac mini](https://github.com/openai/codex/issues/42911#issuecomment-5572095498) | Describen reactivaciones periódicas de la pantalla en reposo sin intervención del usuario. Ahorro máximo avisa si macOS comunica una vuelta antes de que venza el temporizador. No atribuye el evento a un proceso concreto ni fuerza otra vez el reposo. |
 | [Codex, Mac mini M4 y bloqueo tras el reposo](https://github.com/openai/codex/issues/37231#issuecomment-5250236365) y [Mac mini M2 mediante Compartir Pantalla](https://github.com/openai/codex/issues/33471) | Se describen dificultades para que el agente recupere la sesión y para que una persona retome el control a distancia. Estos casos implican controles de seguridad ajenos a DimAway. Una capa negra no desbloquea macOS. |
-| [RustDesk, petición de una salida local o por tiempo](https://github.com/rustdesk/rustdesk/issues/16192) | Si se interrumpe el cliente remoto, el usuario quiere recuperar el Mac. DimAway permite fijar una duración, volver con un gesto en Acceso remoto o reabrir la app. El temporizador requiere que DimAway siga ejecutándose. |
+| [RustDesk, petición de una salida local o por tiempo](https://github.com/rustdesk/rustdesk/issues/16192) | Si se interrumpe el cliente remoto, el usuario quiere recuperar el Mac. DimAway permite fijar una duración, volver con un gesto en Acceso remoto, pulsar Esc cinco veces en tres segundos en Modo agente o reabrir la app. El temporizador requiere que DimAway siga ejecutándose. |
 
 Son testimonios públicos y reportes de versiones y equipos concretos. Los hilos de GitHub pueden incluir varias intervenciones de la misma persona. No permiten estimar el número de usuarios potenciales ni su disposición a pagar. Tampoco demuestran que un fallo siga presente en versiones posteriores.
 
@@ -29,7 +29,11 @@ Las siguientes capacidades proceden de las descripciones publicadas por sus auto
 - **Reposo local.** Ahorro máximo solicita el reposo de todas las pantallas. Puede afectar al acceso remoto. Una app, el teclado o el ratón pueden interrumpirlo.
 - **Monitores distintos.** Se puede conservar el brillo automático en uno y omitir las consultas en otro. La app muestra qué ha podido verificar sin atribuir el fallo a una pieza concreta.
 
-## Prueba experimental en la versión 0.1.6
+## Modo agente con Chrome Remote Desktop
+
+En una prueba con un Mac mini y dos monitores se pudo seguir viendo el escritorio remoto mientras ambas pantallas locales estaban oscuras. El doble clic mantuvo la sesión activa. En Acceso remoto, la vista a distancia también quedó negra y el doble clic restauró la imagen. Son resultados de un equipo concreto.
+
+Desde la versión 0.1.7, el aviso de salida se muestra antes y durante la sesión. Pulsa **Esc 5 veces en 3 segundos** desde el teclado local si se pierde la conexión. **Control + Mayúsculas + Espacio** sigue disponible.
 
 El [Modo agente](AGENT.md) intenta mantener el escritorio visible y operable para un agente o una persona remota mientras la salida física permanece oscura. La capa de Acceso remoto puede aparecer en las capturas, recibir los clics del agente o retirarse con un doble clic automático. Un ajuste de gamma aceptado por macOS tampoco demuestra que el panel se vea negro.
 

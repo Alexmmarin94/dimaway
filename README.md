@@ -4,17 +4,21 @@
 
 [Guía de uso en español](docs/ES.md) · [Technical notes and research](docs/RESEARCH.md)
 
-DimAway is a native macOS prototype for leaving background work running while your displays are dark. Everything runs locally.
+DimAway is a native macOS app for leaving background work running while your displays are dark. Everything runs locally.
 
 - **Remote access** is selected on launch. It keeps video active and checks each display separately. Press Space or double-click to return.
-- **Agent mode** is experimental. It sets each display’s RGB output tables to black while leaving the desktop and pointer available. Space and double-click pass through. Use **Control + Shift + Space** or **Restore displays** to return. Try it in person before relying on remote control. Physical black and readable captures depend on the display and client. [Agent mode test guide](docs/AGENT.md).
+- **Agent mode** darkens physical outputs while leaving the desktop available to remote clients and agents. **Tap Esc 5 times in 3 seconds** to restore the displays, even if the remote connection drops. Use the Mac’s keyboard with the KVM set to the Mac. **Control + Shift + Space** and **Restore displays** are alternatives. Plain Esc is reserved during the session. Space and double-click still work in apps. [Agent mode test guide](docs/AGENT.md).
 - **Max savings** requests display sleep across all displays while holding an idle system sleep assertion. It bypasses monitor brightness controls. Stay near the Mac. A key, mouse movement or an app can wake displays early. DimAway reports an early wake during timed sessions and does not put them back to sleep. **Chrome Remote Desktop may lose access and macOS may lock.**
 
-**Status** — Hardware validation is pending. Start with someone at the Mac. A dark screen is not a security lock. In Remote access mode, apart from Space, keyboard events can still reach applications. Remote access intercepts clicks during blackout, which may affect mouse-driven agents. System security policies, manual sleep, a closed laptop lid or a remote client intercepting clicks can still interrupt access.
+<img src="docs/images/AgentMode.png" width="300" alt="Agent mode showing the emergency shortcut before starting"> <img src="docs/images/AgentActive.png" width="300" alt="Active session showing the emergency shortcut and Restore displays">
+
+*macOS previews with simulated monitor readings.*
+
+**Compatibility** — In a Mac mini test with Chrome Remote Desktop, Agent mode kept the remote desktop visible while the local screens went dark. Remote access also darkened the remote view. Results depend on the display and client. Test with someone at the Mac first. A dark screen is not a security lock. In Remote access mode, apart from Space, keyboard events can still reach applications. Remote access intercepts clicks during blackout, which may affect mouse-driven agents. System security policies, manual sleep, a closed laptop lid or a remote client intercepting clicks can still interrupt access.
 
 ## Install on Apple Silicon
 
-Open **DimAway.dmg** from [Releases](https://github.com/Alexmmarin94/dimaway/releases), drag DimAway into Applications and open it there. Requires macOS 14 or newer. This preview uses an ad hoc signature and is not notarized. macOS may block it on first launch. See [Apple’s guidance](https://support.apple.com/102445).
+Open **DimAway.dmg** from [Releases](https://github.com/Alexmmarin94/dimaway/releases), drag DimAway into Applications and open it there. Requires macOS 14 or newer. Check the release notes for the signing status of the app and disk image. Local signing checks integrity only. macOS may block a build without Apple notarization on first launch. See [Apple’s guidance](https://support.apple.com/102445) and the [distribution guide](docs/APPLE.md).
 
 ## Build from source for development
 
@@ -24,9 +28,11 @@ Target macOS 14 or newer. Install Xcode Command Line Tools with Swift 5.9 or new
 bash scripts/build.sh --open
 ```
 
-This creates a locally signed `.build/DimAway.app`. Copy it to Applications if desired. The prototype is not notarized. There are no additional package or service dependencies. The interface follows the system language (Spanish or English).
+This creates a locally signed `.build/DimAway.app`. Copy it to Applications if desired. Development builds are not notarized. There are no additional package or service dependencies. The interface follows the system language (Spanish or English).
 
 ## Start a session
+
+With three or more displays, scroll inside the display list in Remote access, Agent mode or Settings. The controls stay in place as you scroll to the fourth display and beyond.
 
 **Test for 10 seconds** and **Darken displays** are both available as soon as screens are detected. No test is required. **Duration** controls only **Darken displays**. Choose **Until I return** (default), a preset or a custom time in hours, minutes and seconds. Agent mode starts with a 60-second duration. Each mode remembers its own choice. In Max savings the timer starts when macOS reports display sleep and requests wake at the end. System wake and remote access cannot be guaranteed.
 
