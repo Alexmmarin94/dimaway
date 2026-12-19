@@ -67,21 +67,21 @@ func drawInstaller(_ sky: NSImage) {
     sky.draw(in: rect(0, 0, 600, 360))
     NSGradient(starting: night, ending: night.withAlphaComponent(0))!
         .draw(in: rect(0, 317, 600, 43), angle: 90)
-    guide("Abre DimAway desde Aplicaciones", [
-        "Si Apple no puede verificarla, pulsa «Listo».",
-        "Haz doble clic en Privacy para abrir los ajustes.",
-        "Si confías en la app, elige «Abrir igualmente»."
-    ], top: 356)
-    color(0x38416a).setFill()
-    rect(28, 445, 369, 1).fill()
     guide("Open DimAway from Applications", [
         "If Apple can’t verify the app, click “Done”.",
         "Double-click Privacy to open System Settings.",
         "If you trust the app, choose “Open Anyway”."
+    ], top: 356)
+    color(0x38416a).setFill()
+    rect(28, 445, 369, 1).fill()
+    guide("Abre DimAway desde Aplicaciones", [
+        "Si Apple no puede verificarla, pulsa «Listo».",
+        "Haz doble clic en Privacy para abrir los ajustes.",
+        "Si confías en la app, elige «Abrir igualmente»."
     ], top: 459)
     color(0xe4eaff).setFill()
     NSBezierPath(roundedRect: rect(422, 356, 152, 180), xRadius: 22, yRadius: 22).fill()
-    line("Doble clic  /  Double-click", x: 498, top: 510, size: 11,
+    line("Double-click  /  Doble clic", x: 498, top: 510, size: 11,
          weight: .medium, ink: 0x384472, width: 144, center: true)
 }
 
