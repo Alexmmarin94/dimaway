@@ -66,10 +66,12 @@ if [[ "$mode" == notarized ]]; then
     codesign --force --keychain "$keychain" --timestamp --sign "$identity" "$image"
     submit_and_staple "$image" "$image"
     spctl --assess --type open --context context:primary-signature --verbose=4 "$image"
-else
-    codesign --force --sign - "$image"
+    codesign --verify --strict "$image"
 fi
-codesign --verify --strict "$image"
+# Only Developer ID releases sign the outer DMG. An ad hoc image
+# signature can trigger a separate Gatekeeper block before Finder opens.
+# Create the ZIP after any app stapling, with the same app as the DMG.
+ditto -c -k --keepParent "$app" .build/DimAway.zip
 echo "Mac signing status: $mode"
 if [[ -n "${GITHUB_OUTPUT:-}" ]]; then
     echo "signing=$mode" >> "$GITHUB_OUTPUT"
