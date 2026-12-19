@@ -1,22 +1,28 @@
 """Create the Finder window and verify its saved layout after mounting."""
 import json
+import plistlib
 from pathlib import Path
 import sys
 
 from ds_store import DSStore
+from mac_alias import Alias
 
 layout = json.loads(Path(".build/layout.json").read_text())
 positions = {name: tuple(point) for name, point in layout["positions"].items()}
 link = Path(".build") / layout["link"]
 window = ((220, 100), (layout["width"], layout["height"]))
 icon_size = 100
-background = Path(".build/Sky.tiff")
+# Keep each release on its own volume. Old images share the Finder alias
+# /Volumes/DimAway/.background.tiff, even when the background sizes differ.
+version = plistlib.loads(Path("Resources/Info.plist").read_bytes())["CFBundleShortVersionString"]
+volume = f"DimAway {version}"
+background = Path(".build/Installer.tif")
 
 
 def build():
     from dmgbuild import build_dmg
 
-    build_dmg(".build/DimAway.dmg", "DimAway", settings={
+    build_dmg(".build/DimAway.dmg", volume, settings={
         "format": "UDZO",
         "files": [".build/DimAway.app", str(link)],
         "symlinks": {"Applications": "/Applications"},
@@ -42,9 +48,15 @@ def verify(mount):
         assert not any(bounds[k] for k in ("ShowToolbar", "ShowSidebar", "ShowStatusBar"))
         assert icons["arrangeBy"] == "none" and icons["iconSize"] == icon_size
         assert icons["backgroundType"] == 2 and icons["backgroundImageAlias"]
+        alias = Alias.from_bytes(icons["backgroundImageAlias"])
+        assert alias.volume.name == volume
+        assert alias.volume.posix_path == f"/Volumes/{volume}"
+        assert alias.target.posix_path == "/.background.tif"
+        assert alias.target.filename == ".background.tif"
+        print(f"Verified Finder background alias on {volume} at {alias.target.posix_path}")
         for item, point in positions.items():
             assert store[item]["Iloc"] == point
-    assert (mount / ".background.tiff").read_bytes() == background.read_bytes()
+    assert (mount / ".background.tif").read_bytes() == background.read_bytes()
     shortcut = mount / "Privacy.inetloc"
     assert not shortcut.is_symlink() and shortcut.read_bytes() == link.read_bytes()
     assert not shortcut.stat().st_mode & 0o111

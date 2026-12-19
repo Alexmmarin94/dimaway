@@ -8,7 +8,7 @@ let window = NSSize(width: 600, height: 562)
 let icons = [
     ("DimAway.app", "DimAway", 150, 150),
     ("Applications", "Applications", 450, 150),
-    (shortcut, "Privacy", 498, 426)
+    (shortcut, "Privacy", 489, 404)
 ]
 
 func color(_ hex: Int) -> NSColor {
@@ -40,7 +40,7 @@ func line(_ text: String, x: CGFloat, top: CGFloat, size: CGFloat,
         .font: NSFont.systemFont(ofSize: size, weight: weight),
         .foregroundColor: color(ink)
     ])
-    for phrase in ["Privacy", "«Abrir igualmente»", "“Open Anyway”", "«Listo»", "“Done”"] {
+    for phrase in ["Privacy", "“Open”", "«Abrir»", "«Abrir igualmente»", "“Open Anyway”", "«Listo»", "“Done”"] {
         let range = (text as NSString).range(of: phrase)
         if range.location != NSNotFound {
             label.addAttribute(.font, value: NSFont.systemFont(ofSize: size, weight: .semibold),
@@ -66,22 +66,24 @@ func drawInstaller(_ sky: NSImage) {
     NSRect(origin: .zero, size: window).fill()
     sky.draw(in: rect(0, 0, 600, 360))
     NSGradient(starting: night, ending: night.withAlphaComponent(0))!
-        .draw(in: rect(0, 317, 600, 43), angle: 90)
+        .draw(in: rect(0, 283, 600, 77), angle: 90)
     guide("Open DimAway from Applications", [
         "If Apple can’t verify the app, click “Done”.",
-        "Double-click Privacy to open System Settings.",
+        "Double-click Privacy. If prompted, click “Open”.",
+        "In Settings, find DimAway under Privacy & Security.",
         "If you trust the app, choose “Open Anyway”."
-    ], top: 356)
+    ], top: 320)
     color(0x38416a).setFill()
-    rect(28, 445, 369, 1).fill()
+    rect(28, 423, 369, 1).fill()
     guide("Abre DimAway desde Aplicaciones", [
         "Si Apple no puede verificarla, pulsa «Listo».",
-        "Haz doble clic en Privacy para abrir los ajustes.",
+        "Haz doble clic en Privacy. Si se te pide, pulsa «Abrir».",
+        "Busca DimAway en Privacidad y seguridad.",
         "Si confías en la app, elige «Abrir igualmente»."
-    ], top: 459)
+    ], top: 432)
     color(0xe4eaff).setFill()
-    NSBezierPath(roundedRect: rect(422, 356, 152, 180), xRadius: 22, yRadius: 22).fill()
-    line("Double-click  /  Doble clic", x: 498, top: 510, size: 11,
+    NSBezierPath(roundedRect: rect(409, 334, 160, 180), xRadius: 22, yRadius: 22).fill()
+    line("Double-click  /  Doble clic", x: 489, top: 488, size: 11,
          weight: .medium, ink: 0x384472, width: 144, center: true)
 }
 
@@ -118,8 +120,29 @@ func prepare() throws {
 }
 
 func preview(_ mount: URL) throws {
-    let artwork = NSImage(contentsOf: mount.appendingPathComponent(".background.tiff"))!
+    let artwork = NSImage(contentsOf: mount.appendingPathComponent(".background.tif"))!
     precondition(artwork.size == window)
+    // Validate the actual two image representations, not just a composite.
+    for scale in [1, 2] {
+        let w = Int(window.width) * scale
+        let h = Int(window.height) * scale
+        let rep = artwork.representations.compactMap { $0 as? NSBitmapImageRep }
+            .first { $0.pixelsWide == w && $0.pixelsHigh == h }!
+        for top in [320, 432] {
+            var light = 0
+            var dark = 0
+            for y in (top * scale)..<((top + 98) * scale) {
+                for x in stride(from: 28 * scale, to: 398 * scale, by: 3) {
+                    let red = rep.colorAt(x: x, y: y)!.usingColorSpace(.deviceRGB)!.redComponent
+                    if red > 0.65 { light += 1 }
+                    if red < 0.3 { dark += 1 }
+                }
+            }
+            precondition(light > 400 * scale * scale && dark > 6500 * scale * scale,
+                         "Missing installer text or background")
+        }
+        print("Verified both guide blocks at \(scale)x")
+    }
     let link = mount.appendingPathComponent(shortcut)
     let data = try Data(contentsOf: link)
     let values = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String]

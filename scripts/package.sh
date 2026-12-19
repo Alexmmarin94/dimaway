@@ -9,7 +9,7 @@ if [[ "${1:-}" != --verify ]]; then
     python3 -m venv .build/packager
     "$python" -m pip install --only-binary=:all: --require-hashes -r scripts/dmg-requirements.txt
     swift scripts/preview.swift --prepare
-    tiffutil -cathidpicheck .build/Guide.tiff .build/Guide@2x.tiff -out .build/Sky.tiff
+    tiffutil -cathidpicheck .build/Guide.tiff .build/Guide@2x.tiff -out .build/Installer.tif
     if [[ "${1:-}" == --prepare ]]; then exit 0; fi
     bash scripts/sign-release.sh
 fi
@@ -26,9 +26,21 @@ case "${MAC_SIGNING:-$(bash scripts/sign-release.sh --check-config)}" in
     notarized) codesign --verify --strict .build/DimAway.dmg ;;
     *) echo "Unexpected signing configuration" >&2; exit 1 ;;
 esac
-mount="$(mktemp -d "$PWD/.build/verify.XXXXXXXX")"
-hdiutil attach -nobrowse -readonly -mountpoint "$mount" .build/DimAway.dmg
-trap 'hdiutil detach "$mount"' EXIT
+if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+    # Recreate the old background path on a separate disk during verification.
+    legacy="$(mktemp -d "$RUNNER_TEMP/legacy.XXXXXXXX")"
+    sips -s format tiff Resources/Installer/Sky.png --out "$legacy/.background.tiff" >/dev/null
+    hdiutil create -quiet -volname DimAway -fs HFS+ -srcfolder "$legacy" .build/legacy.dmg
+    hdiutil attach -nobrowse -readonly .build/legacy.dmg
+    mount="/Volumes/DimAway $(plutil -extract CFBundleShortVersionString raw Resources/Info.plist)"
+    hdiutil attach -nobrowse -readonly .build/DimAway.dmg
+    trap 'hdiutil detach "$mount"; hdiutil detach /Volumes/DimAway' EXIT
+    test -f /Volumes/DimAway/.background.tiff
+else
+    mount="$(mktemp -d "$PWD/.build/verify.XXXXXXXX")"
+    hdiutil attach -nobrowse -readonly -mountpoint "$mount" .build/DimAway.dmg
+    trap 'hdiutil detach "$mount"' EXIT
+fi
 "$python" scripts/dmg.py "$mount"
 codesign --verify --strict "$mount/DimAway.app"
 test -x "$mount/DimAway.app/Contents/MacOS/DimAway"
@@ -44,6 +56,7 @@ if [[ "${GITHUB_ACTIONS:-}" == true ]]; then
     # On a disposable hosted Mac only, verify the mounted link launches
     # System Settings. Never interact with controls or grant permissions.
     if [[ "${RUNNER_ENVIRONMENT:-}" == github-hosted ]]; then
+        swift scripts/check-finder.swift "$mount"
         open "$mount/Privacy.inetloc"
         swift -e 'import AppKit
             for _ in 1...30 {
