@@ -11,7 +11,9 @@ permissions:
 jobs:
   build:
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 45
+    outputs:
+      signing: ${{ steps.sign.outputs.signing }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
         with:
@@ -22,7 +24,21 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6
         with:
           python-version: "3.12"
-      - run: bash scripts/package.sh
+      - run: bash scripts/test-signing-config.sh
+      - run: bash scripts/package.sh --prepare
+      - name: Sign, package and notarize configured releases
+        id: sign
+        env:
+          CSC_LINK: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && secrets.CSC_LINK || '' }}
+          CSC_KEY_PASSWORD: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && secrets.CSC_KEY_PASSWORD || '' }}
+          APPLE_ID: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_ID || '' }}
+          APPLE_APP_SPECIFIC_PASSWORD: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_APP_SPECIFIC_PASSWORD || '' }}
+          APPLE_TEAM_ID: ${{ github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v') && secrets.APPLE_TEAM_ID || '' }}
+        run: bash scripts/sign-release.sh
+      - name: Verify the final DMG and launch the installed copy
+        env:
+          MAC_SIGNING: ${{ steps.sign.outputs.signing }}
+        run: bash scripts/package.sh --verify
       - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6
         with:
           name: Installer-preview
@@ -59,6 +75,13 @@ jobs:
       - name: Publish the verified disk image as a preview
         env:
           GH_TOKEN: ${{ github.token }}
+          MAC_SIGNING: ${{ needs.build.outputs.signing }}
         run: |
+          cp docs/RELEASE.md "$RUNNER_TEMP/notes.md"
+          case "$MAC_SIGNING" in
+            notarized) echo 'Apple ha notarizado la app y el instalador. Apple has notarized both the app and the disk image.' >> "$RUNNER_TEMP/notes.md" ;;
+            adhoc) echo 'Firma local, sin notarización de Apple. Si macOS bloquea la apertura y confías en la descarga, consulta [Abrir igualmente](https://support.apple.com/es-es/102445). This build is ad hoc signed and has not been notarized. [First launch help](https://support.apple.com/en-us/102445).' >> "$RUNNER_TEMP/notes.md" ;;
+            *) echo "Missing signing result" >&2; exit 1 ;;
+          esac
           gh release create "$GITHUB_REF_NAME" release/DimAway.dmg --verify-tag --prerelease \
-            --title "DimAway ${GITHUB_REF_NAME#v} · Apple Silicon" --notes-file docs/RELEASE.md
+            --title "DimAway ${GITHUB_REF_NAME#v} · Apple Silicon" --notes-file "$RUNNER_TEMP/notes.md"

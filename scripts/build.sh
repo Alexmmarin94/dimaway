@@ -22,7 +22,7 @@ for size in 16 32 128 256 512; do
 done
 iconutil -c icns "$icons" -o "$app/Contents/Resources/DimAway.icns"
 plutil -lint "$app/Contents/Info.plist"
-codesign --force --sign - "$app"
+codesign --force --options runtime --sign - "$app"
 codesign --verify --strict "$app"
 echo "$app"
 if [[ "${1:-}" == --open ]]; then
