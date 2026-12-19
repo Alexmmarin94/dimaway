@@ -17,7 +17,7 @@ extension Problem {
     }
 }
 
-private extension Mode {
+extension Mode {
     var label: String {
         switch self {
         case .automatic: return tr("Brillo mínimo + negro (auto)", "Minimum brightness + black (auto)")
@@ -43,6 +43,7 @@ private extension Brightness {
 
 extension Report {
     var summary: String {
+        if checking { return tr("Comprobando brillo…", "Checking brightness…") }
         if brightnessRestored == false || gammaRestored == false {
             return tr("Pendiente de restaurar", "Restore pending")
         }
@@ -91,7 +92,6 @@ struct MainView: View {
     private var restore: Bool { resting || state == .pending }
     private var title: String {
         switch state {
-        case .inspecting: return tr("Detectando pantallas…", "Detecting displays…")
         case .starting: return tr("Preparando descanso…", "Preparing displays…")
         case .active: return tr("Descanso activado", "Displays darkened")
         case .restoring: return tr("Restaurando…", "Restoring…")
@@ -165,9 +165,6 @@ struct MainView: View {
 
     private var savings: some View {
         let sleep = model.displaySleep
-        let label = sleep.busy ? tr("Reactivar pantallas", "Wake displays")
-            : sleep.tested ? tr("Poner pantallas en reposo", "Sleep displays")
-            : tr("Probar reposo · 20 s", "Test display sleep · 20 sec")
         return VStack(spacing: 17) {
             VStack(alignment: .leading, spacing: 13) {
                 HStack(spacing: 12) {
@@ -192,14 +189,13 @@ struct MainView: View {
             .background(.white.opacity(0.055), in: RoundedRectangle(cornerRadius: 15))
             .overlay(RoundedRectangle(cornerRadius: 15).stroke(.white.opacity(0.08)))
 
-            Button {
-                if sleep.busy { model.wake() }
-                else { model.sleepDisplays(trial: !sleep.tested) }
-            } label: {
-                Label(label, systemImage: sleep.busy ? "sun.max.fill" : sleep.tested ? "leaf.fill" : "timer")
+            if sleep.busy {
+                Button { model.wake() } label: {
+                    Label(tr("Reactivar pantallas", "Wake displays"), systemImage: "sun.max.fill")
+                }.buttonStyle(PrimaryButton())
+            } else {
+                sessionControls
             }
-            .buttonStyle(PrimaryButton())
-            .disabled(!sleep.busy && (state != .idle || model.session.problem != nil))
             Text(sleepMessage).font(.system(size: 13)).foregroundStyle(accent)
                 .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
         }
@@ -213,20 +209,23 @@ struct MainView: View {
         case .waking: return tr("Reactivando las pantallas…", "Waking displays…")
         case .idle: break
         }
+        if sleep.wokeEarly {
+            return tr("Las pantallas se reactivaron antes de tiempo. El teclado, el ratón o una app pueden despertarlas.",
+                      "The displays woke early. A key, mouse movement or an app can wake them.")
+        }
         switch sleep.outcome {
-        case .tested:
-            return tr("macOS confirmó el reposo y la vuelta. La próxima vez, pulsa una tecla o mueve el ratón para volver.",
-                      "macOS reported sleep and wake. Next time, press a key or move the mouse to return.")
+        case .tested, .finished:
+            return tr("macOS confirmó el reposo y la vuelta.", "macOS confirmed display sleep and wake.")
         case .refused, .unconfirmed:
             return tr("macOS no confirmó el reposo. Cierra las apps que mantienen la pantalla encendida y vuelve a probar.",
                       "No sleep confirmation. Close apps keeping the displays awake and try again.")
         case .holdFailed: return Problem.protection.message
         case .wakeUnconfirmed:
             return tr("No se pudo confirmar la vuelta. Usa el teclado del Mac.", "Wake not confirmed. Use the Mac’s keyboard.")
-        case .interrupted: return tr("Prueba interrumpida. Vuelve a probar.", "Interrupted. Please test again.")
-        case .finished, nil:
-            return tr("DimAway pedirá que se reactiven a los 20 segundos. También puedes pulsar una tecla o mover el ratón.",
-                      "DimAway requests wake after 20 seconds. You can also press a key or move the mouse.")
+        case .interrupted: return tr("Descanso interrumpido. Vuelve a probar.", "Interrupted. Please test again.")
+        case nil:
+            return tr("Para volver, pulsa una tecla o mueve el ratón. Si eliges una duración, DimAway pedirá la reactivación al terminar.",
+                      "Press a key or move the mouse to return. With a timer, DimAway requests wake when time is up.")
         }
     }
 
@@ -252,6 +251,7 @@ struct MainView: View {
         }
     }
 
+    @State private var showMethods = false
     @State private var selectedDisplay: UInt32?
 
     private var displayList: some View {
@@ -297,8 +297,9 @@ struct MainView: View {
                     Picker(tr("Método", "Method"), selection: choice) {
                         ForEach(Mode.allCases, id: \.self) { Text($0.label).tag($0) }
                     }.labelsHidden().disabled(state != .idle || !model.configurable(display))
+                        .help(choice.wrappedValue.explanation)
                 }
-                Text(info.headline).font(.system(size: 12)).foregroundStyle(muted)
+                Text(info.headline).font(.system(size: 12)).foregroundStyle(report.checking ? accent : muted)
                     .lineLimit(2).fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -314,9 +315,15 @@ struct MainView: View {
 
     private var settings: some View {
         VStack(spacing: 17) {
-            Text(tr("Pulsa ⓘ para ver qué puede controlar DimAway. Si la pantalla conserva el brillo, puedes elegir Capa negra para omitir las consultas.",
-                    "Click ⓘ for details about each display. If brightness stays unchanged, Black overlay skips brightness checks."))
-                .font(.system(size: 13)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
+            Button { showMethods = true } label: {
+                Label(tr("¿Qué hace cada método?", "Compare display methods"), systemImage: "questionmark.circle")
+                    .font(.system(size: 13, weight: .medium)).foregroundStyle(accent)
+            }
+            .buttonStyle(.plain)
+            .popover(isPresented: $showMethods) { MethodGuide() }
+            Text(tr("Los cambios se guardan al instante. Puedes pulsar Listo mientras se comprueba el brillo.",
+                    "Changes save immediately. You can click Done while brightness is being checked."))
+                .font(.system(size: 12)).foregroundStyle(muted).fixedSize(horizontal: false, vertical: true)
             Divider()
             HStack {
                 Button(tr("Detectar de nuevo", "Scan again")) { model.inspect() }
@@ -333,21 +340,28 @@ struct MainView: View {
         }.disabled(state != .idle)
     }
 
-    private var remoteButtons: some View {
-        HStack(spacing: 10) {
-            Button { model.activate(.quickTest) } label: {
-                Label(tr("Probar 10 segundos", "Test for 10 seconds"), systemImage: "timer")
+    @AppStorage("remoteDuration") private var remoteSeconds = 0
+    @AppStorage("savingsDuration") private var savingsSeconds = 0
+
+    private var sessionControls: some View {
+        let seconds = model.maxSavings ? $savingsSeconds : $remoteSeconds
+        return VStack(spacing: 12) {
+            DurationPicker(seconds: seconds, savings: model.maxSavings)
+            HStack(spacing: 10) {
+                Button { model.activate(.quickTest) } label: {
+                    Label(tr("Probar 10 segundos", "Test for 10 seconds"), systemImage: "timer")
+                }
+                .buttonStyle(SessionButton(primary: false))
+                .accessibilityIdentifier("quickTest")
+                Button { model.activate(SessionTime(seconds: seconds.wrappedValue).length) } label: {
+                    Label(tr("Activar descanso", "Darken displays"),
+                          systemImage: model.maxSavings ? "leaf.fill" : "moon.fill")
+                }
+                .buttonStyle(SessionButton(primary: true))
+                .accessibilityIdentifier("darkenDisplays")
             }
-            .buttonStyle(RemoteButton(primary: !model.unlocked))
-            .accessibilityIdentifier("quickTest")
-            Button { model.activate(.unlimited) } label: {
-                Label(tr("Activar descanso", "Darken displays"), systemImage: "moon.fill")
-            }
-            .buttonStyle(RemoteButton(primary: model.unlocked))
-            .accessibilityIdentifier("darkenDisplays")
-            .disabled(!model.unlocked)
         }
-        .disabled(state != .idle)
+        .disabled(!model.canStart)
     }
 
     private var actions: some View {
@@ -361,7 +375,7 @@ struct MainView: View {
                     Label(tr("Detectar de nuevo", "Scan again"), systemImage: "arrow.clockwise")
                 }.buttonStyle(PrimaryButton()).disabled(state != .idle)
             } else {
-                remoteButtons
+                sessionControls
             }
             VStack(spacing: 9) {
                 Label(tr("Doble clic o Espacio para volver", "Double-click or press Space to return"), systemImage: "cursorarrow.click.2")
@@ -373,10 +387,8 @@ struct MainView: View {
                         .font(.system(size: 12)).foregroundStyle(received ? accent : Color.orange)
                         .multilineTextAlignment(.center).fixedSize(horizontal: false, vertical: true)
                 } else {
-                    Text(model.unlocked || restore
-                     ? tr("El Mac sigue trabajando. DimAway no bloquea la sesión.", "Your Mac stays awake. DimAway doesn’t lock it.")
-                     : tr("Para habilitar Activar descanso, vuelve con Espacio o doble clic durante la prueba. Si esperas, la imagen vuelve sola.",
-                          "To enable Darken displays, press Space or double-click during the test. Otherwise the picture returns automatically."))
+                    Text(tr("El Mac sigue trabajando. DimAway no bloquea la sesión.",
+                            "Your Mac stays awake. DimAway doesn’t lock it."))
                     .font(.system(size: 12)).foregroundStyle(muted).multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
                 }
@@ -385,7 +397,7 @@ struct MainView: View {
     }
 }
 
-private struct RemoteButton: ButtonStyle {
+private struct SessionButton: ButtonStyle {
     let primary: Bool
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {

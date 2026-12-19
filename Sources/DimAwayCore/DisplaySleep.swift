@@ -16,37 +16,30 @@ public final class DisplaySleep {
     public enum Outcome { case tested, finished, holdFailed, refused, unconfirmed, wakeUnconfirmed, interrupted }
     public private(set) var phase: Phase = .idle
     public private(set) var outcome: Outcome?
-    public private(set) var tested = false
-    public private(set) var isTrial = false
+    public private(set) var length: SessionLength = .unlimited
+    public private(set) var wokeEarly = false
     public var busy: Bool { phase != .idle }
     public var changed: (() -> Void)?
 
     private let power: DisplayPower
     private var timer: Task<Void, Never>?
     private var held = false
-    private let trialDuration: Duration
-
-    public convenience init(power: DisplayPower) {
-        self.init(power: power, trialDuration: .seconds(20))
-    }
-
-    init(power: DisplayPower, trialDuration: Duration) {
+    public init(power: DisplayPower) {
         self.power = power
-        self.trialDuration = trialDuration
     }
 
     public func reset() {
         guard !busy else { return }
-        tested = false
+        wokeEarly = false
         outcome = nil
         changed?()
     }
 
-    public func start(trial: Bool) {
-        guard !busy, trial || tested else { return }
+    public func start(length: SessionLength) {
+        guard !busy else { return }
         outcome = nil
-        isTrial = trial
-        tested = false
+        self.length = length
+        wokeEarly = false
         guard power.holdSystemAwake() else { finish(.holdFailed); return }
         held = true
         phase = .requesting
@@ -59,13 +52,14 @@ public final class DisplaySleep {
         guard phase == .requesting else { return }
         phase = .sleeping
         timer?.cancel()
-        if isTrial { arm(trialDuration) }
+        if let limit = length.limit { arm(limit) }
         changed?()
     }
 
     public func didWake() {
         guard phase == .sleeping || phase == .waking else { return }
-        finish(isTrial ? .tested : .finished)
+        wokeEarly = phase == .sleeping && length.limit != nil
+        finish(length == .quickTest ? .tested : .finished)
     }
 
     /// Reopen, quit or a topology change must never count as a successful test.
@@ -90,7 +84,7 @@ public final class DisplaySleep {
             power.requestWake()
             finish(.unconfirmed)
         case .sleeping:
-            guard isTrial else { return }
+            guard length.limit != nil else { return }
             phase = .waking
             arm(.seconds(6))
             power.requestWake()
@@ -107,7 +101,6 @@ public final class DisplaySleep {
         timer = nil
         phase = .idle
         if held { power.releaseSystem(); held = false }
-        tested = result == .tested
         outcome = result
         changed?()
     }

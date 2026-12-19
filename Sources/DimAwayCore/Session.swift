@@ -13,13 +13,14 @@ public protocol Desktop: AnyObject {
     func endProtection()
 }
 
-public enum SessionLength {
-    case quickTest, remoteTest, unlimited
+public enum SessionLength: Equatable {
+    case quickTest, remoteTest, unlimited, timed(seconds: Int)
 
     public var limit: Duration? {
         switch self {
         case .quickTest: return .seconds(10)
         case .remoteTest: return .seconds(60)
+        case .timed(let seconds): return .seconds(max(1, seconds))
         case .unlimited: return nil
         }
     }
@@ -30,11 +31,12 @@ public enum Mode: String, Codable, CaseIterable {
     var controlsBrightness: Bool { self == .automatic || self == .hdmi }
 }
 public enum Visual { case gamma, overlay }
-public enum Phase { case idle, inspecting, starting, active, restoring, pending }
+public enum Phase { case idle, starting, active, restoring, pending }
 public enum Problem { case storage, noDisplays, protection, coverage, recovery, changed }
 
 public struct Report {
     public let display: Display
+    public var checking = false
     public var probe: BrightnessProbe?
     public var original: Brightness? { probe?.value }
     public var dimmed: Brightness?
@@ -86,27 +88,77 @@ public final class Session {
         return key
     }
 
-    public func inspect(modes: [String: Mode] = [:]) async {
-        guard phase == .idle, load() else { return }
-        guard backups.isEmpty else { await restore(); return }
-        phase = .inspecting
+    // Scanning is independent of the session phase. Keep reads serial, coalesce
+    // pending changes per display, and discard results from superseded requests.
+    private struct Check {
+        let id = UUID()
+        let display: Display
+        let alternate: Bool
+    }
+    private var queue: [Check] = []
+    private var worker: Task<Void, Never>?
+    public var scanChanged: (() -> Void)?
+
+    public func refresh(modes: [String: Mode], only displayID: UInt32? = nil) {
+        guard phase == .idle, load(), backups.isEmpty else { return }
         let screens = desktop.displays
         problem = screens.isEmpty ? .noDisplays : nil
-        var scanned = [Report]()
-        for screen in screens {
+        let full = displayID == nil || screens != reports.map(\.display)
+        if full {
+            queue.removeAll()
+            reports = screens.map { Report(display: $0) }
+        }
+        for (index, screen) in screens.enumerated() where full || screen.id == displayID {
+            queue.removeAll { $0.display.id == screen.id }
             var report = Report(display: screen)
             if let key = uniqueKey(screen, among: screens) {
                 let mode = modes[key] ?? .automatic
                 if mode.controlsBrightness {
-                    report.probe = await desktop.readBrightness(screen, alternate: mode == .hdmi)
+                    report.checking = true
+                    queue.append(Check(display: screen, alternate: mode == .hdmi))
                 }
             } else {
                 report.probe = .noRoute
             }
-            scanned.append(report)
+            reports[index] = report
         }
-        reports = scanned
-        phase = .idle
+        if worker == nil, !queue.isEmpty {
+            worker = Task { [weak self] in await self?.drainChecks() }
+        }
+        scanChanged?()
+    }
+
+    private func drainChecks() async {
+        defer { worker = nil }
+        while let check = queue.first {
+            let probe = await desktop.readBrightness(check.display, alternate: check.alternate)
+            guard queue.first?.id == check.id else { continue }
+            queue.removeFirst()
+            if let index = reports.firstIndex(where: { $0.display == check.display }) {
+                reports[index].checking = false
+                reports[index].probe = probe
+                scanChanged?()
+            }
+        }
+    }
+
+    public func inspect(modes: [String: Mode] = [:]) async {
+        guard phase == .idle, load() else { return }
+        guard backups.isEmpty else { await restore(); return }
+        refresh(modes: modes)
+        await waitForChecks()
+    }
+
+    func waitForChecks() async { await worker?.value }
+
+    public func interruptChecks() {
+        queue.removeAll()
+    }
+
+    public func resumeChecks(modes: [String: Mode]) {
+        for report in reports where report.checking {
+            refresh(modes: modes, only: report.display.id)
+        }
     }
 
     public func start(modes: [String: Mode], length: SessionLength) async {
@@ -114,6 +166,7 @@ public final class Session {
         guard backups.isEmpty else { await restore(); return }
         problem = nil
         cancelled = false
+        interruptChecks()
         phase = .starting
         let screens = desktop.displays
         guard !screens.isEmpty else { problem = .noDisplays; phase = .idle; return }
@@ -139,6 +192,12 @@ public final class Session {
                 guard !Task.isCancelled else { return }
                 await self?.restore()
             }
+        }
+        // An in-flight read can finish under the panels. Never race it with
+        // a fresh hardware operation or let it postpone the visible blackout.
+        if let worker {
+            await worker.value
+            if cancelled { phase = .idle; return }
         }
         var snapshot = [String: Backup]()
         for (i, screen) in screens.enumerated() {
@@ -215,7 +274,7 @@ public final class Session {
             guard load() else { return }
             problem = nil
             await finish()
-        case .inspecting, .restoring:
+        case .restoring:
             break
         }
     }

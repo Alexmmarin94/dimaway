@@ -22,20 +22,9 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
     private static let restoreNotification = Notification.Name("org.dimaway.restore")
 
     lazy var session = Session(desktop: desktop, file: directory.appendingPathComponent("session.json"))
-    @Published private(set) var unlocked = false
     @Published var settings = false
     @Published private var choices = UserDefaults.standard.dictionary(forKey: "modes") as? [String: String] ?? [:]
     private var modes: [String: Mode] { choices.compactMapValues(Mode.init(rawValue:)) }
-
-    private var configuration: TrialConfiguration? {
-        TrialConfiguration(session.reports.map(\.display), modes: modes)
-    }
-
-    private func resetTrial() {
-        unlocked = false
-        remoteGestureReceived = nil
-        UserDefaults.standard.removeObject(forKey: "doubleClickSetup")
-    }
 
     func configurable(_ display: Display) -> Bool {
         guard let key = display.key, !key.isEmpty else { return false }
@@ -50,7 +39,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
             guard let key = display.key else { return }
             self.choices[key] = mode.rawValue
             UserDefaults.standard.set(self.choices, forKey: "modes")
-            self.inspect()
+            self.inspect(only: display.id)
         })
     }
 
@@ -92,13 +81,18 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         window.delegate = self
         window.center()
         show()
-        displaySleep.changed = { [weak self] in self?.objectWillChange.send() }
+        displaySleep.changed = { [weak self] in
+            guard let self else { return }
+            if !self.displaySleep.busy { self.session.resumeChecks(modes: self.modes) }
+            self.objectWillChange.send()
+        }
         let workspace = NSWorkspace.shared.notificationCenter
         workspace.addObserver(self, selector: #selector(displaysSlept),
             name: NSWorkspace.screensDidSleepNotification, object: nil)
         workspace.addObserver(self, selector: #selector(displaysWoke),
             name: NSWorkspace.screensDidWakeNotification, object: nil)
         desktop.onWake = { [weak self] in self?.wake(manual: true) }
+        session.scanChanged = { [weak self] in self?.objectWillChange.send() }
         session.changed = { [weak self] in self?.sessionChanged() }
         DistributedNotificationCenter.default().addObserver(self, selector: #selector(remoteRestore),
             name: Self.restoreNotification, object: nil)
@@ -106,19 +100,8 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         NotificationCenter.default.addObserver(self, selector: #selector(screensChanged),
             name: NSApplication.didChangeScreenParametersNotification, object: nil)
         Task {
-            if FileManager.default.fileExists(atPath: directory.appendingPathComponent("session.json").path) {
-                resetTrial()
-            }
             await session.restore()
-            if session.phase == .idle { await session.inspect(modes: modes) }
-            if session.phase == .idle, session.problem == nil, let configuration,
-               let data = UserDefaults.standard.data(forKey: "doubleClickSetup"),
-               let saved = try? JSONDecoder().decode(TrialConfiguration.self, from: data),
-               saved == configuration {
-                unlocked = true
-            } else {
-                resetTrial()
-            }
+            if session.phase == .idle { session.refresh(modes: modes) }
         }
     }
 
@@ -136,32 +119,29 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         displaySleep.didWake()
     }
 
-    func sleepDisplays(trial: Bool) {
-        guard maxSavings, !running, !displaySleep.busy, session.phase == .idle else { return }
-        let screens = desktop.displays
-        guard !screens.isEmpty, screens == session.reports.map(\.display) else {
-            displaySleep.reset()
-            inspect()
-            return
-        }
-        sleepScreens = screens
-        settings = false
-        displaySleep.start(trial: trial)
+    func inspect(only displayID: UInt32? = nil) {
+        guard !displaySleep.busy, !running else { return }
+        remoteGestureReceived = nil
+        session.refresh(modes: modes, only: displayID)
     }
 
-    func inspect() {
-        guard !displaySleep.busy else { return }
-        resetTrial()
-        Task { await session.inspect(modes: modes) }
+    var canStart: Bool {
+        !running && !displaySleep.busy && session.phase == .idle && !session.reports.isEmpty
     }
 
     func activate(_ length: SessionLength) {
-        guard !maxSavings, !displaySleep.busy, session.phase == .idle, !running, length.limit != nil || unlocked else { return }
-        guard desktop.displays == session.reports.map(\.display) else { inspect(); return }
-        self.length = length
+        guard canStart else { return }
+        let screens = desktop.displays
+        guard !screens.isEmpty, screens == session.reports.map(\.display) else { inspect(); return }
         remoteGestureReceived = nil
-        // A previous local success cannot stand in for a failed remote trial.
-        if length == .remoteTest { resetTrial() }
+        if maxSavings {
+            sleepScreens = screens
+            settings = false
+            session.interruptChecks()
+            displaySleep.start(length: length)
+            return
+        }
+        self.length = length
         running = true
         wokeManually = false
         settings = false
@@ -204,12 +184,12 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         if desktop.displays != sleepScreens { displaySleep.reset() }
         // A KVM switch can remove displays or recycle their display IDs. End
         // the session instead of applying old settings to a new topology.
-        resetTrial()
+        remoteGestureReceived = nil
         rescanNeeded = true
         switch session.phase {
         case .starting, .active: wake()
         case .idle, .pending: rescan()
-        case .inspecting, .restoring: break
+        case .restoring: break
         }
     }
 
@@ -217,7 +197,7 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         rescanNeeded = false
         Task {
             if session.phase == .pending { await session.restore() }
-            if session.phase == .idle { await session.inspect(modes: modes) }
+            if session.phase == .idle { session.refresh(modes: modes) }
         }
     }
 
@@ -226,19 +206,13 @@ final class AppController: NSObject, NSApplicationDelegate, NSWindowDelegate, Ob
         guard session.phase == .idle || session.phase == .pending else { return }
         if running {
             running = false
+            if !quitting && !rescanNeeded { session.resumeChecks(modes: modes) }
             let timed = length.limit != nil
             let recovered = session.phase == .idle && session.problem == nil && !rescanNeeded
             if length == .remoteTest && recovered {
                 // AppKit can't tell a remote event from local input.
                 remoteGestureReceived = wokeManually
             }
-            if timed && wokeManually && recovered {
-                unlocked = true
-                if let configuration, let data = try? JSONEncoder().encode(configuration) {
-                    UserDefaults.standard.set(data, forKey: "doubleClickSetup")
-                }
-            }
-            if session.problem != nil { resetTrial() }
             if !quitting && (timed || session.problem != nil) { show() }
         }
         if quitting {

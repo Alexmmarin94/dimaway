@@ -410,4 +410,56 @@ final class SessionTests: XCTestCase {
         XCTAssertEqual(mac.brightness["wide"], original)
         XCTAssertFalse(mac.protected)
     }
+
+    @MainActor func testChangingOneMethodOnlyChecksThatScreenAndIgnoresStaleResults() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.inspect()
+        mac.reads = []
+        mac.onRead = {
+            XCTAssertTrue(session.reports[0].checking)
+            XCTAssertEqual(session.phase, .idle)
+            XCTAssertFalse(session.reports[1].checking)
+            XCTAssertEqual(session.reports[1].original, .native(0.7))
+            session.refresh(modes: ["wide": .automatic], only: wide.id)
+            session.refresh(modes: ["wide": .overlay], only: wide.id)
+            XCTAssertFalse(session.reports[0].checking)
+        }
+        session.refresh(modes: ["wide": .hdmi], only: wide.id)
+        XCTAssertTrue(session.reports[0].checking)
+        await session.waitForChecks()
+        XCTAssertEqual(mac.reads, [wide.id])
+        XCTAssertEqual(mac.alternateReads, [wide.id])
+        XCTAssertNil(session.reports[0].probe)
+        XCTAssertEqual(session.reports[1].original, .native(0.7))
+    }
+
+    @MainActor func testStartWhileInspectingCoversImmediatelyAndUsesNewMethod() async {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        var activation: Task<Void, Never>?
+        mac.onRead = {
+            activation = Task { await session.start(modes: ["wide": .overlay], length: .unlimited) }
+            for _ in 0..<100 where !session.isCovered { await Task.yield() }
+            XCTAssertEqual(mac.overlays, [1, 2])
+        }
+        await session.inspect()
+        await activation?.value
+        XCTAssertEqual(session.phase, .active)
+        XCTAssertEqual(mac.reads, [1, 2])
+        XCTAssertNil(session.reports[0].probe)
+        XCTAssertEqual(mac.writes, [.native(0)])
+        await session.restore()
+    }
+
+    @MainActor func testConfigurableSessionRestoresWithoutQuickTest() async throws {
+        let mac = FakeDesktop()
+        let session = Session(desktop: mac, file: file)
+        await session.start(modes: [:], length: .timed(seconds: 1))
+        XCTAssertTrue(session.isCovered)
+        try await Task.sleep(for: .milliseconds(1300))
+        XCTAssertEqual(session.phase, .idle)
+        XCTAssertEqual(mac.brightness["wide"], original)
+        XCTAssertFalse(session.isCovered)
+    }
 }

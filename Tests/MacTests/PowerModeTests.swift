@@ -1,6 +1,7 @@
 import AppKit
 import SwiftUI
 import XCTest
+import DimAwayCore
 @testable import DimAway
 
 final class PowerModeTests: XCTestCase {
@@ -15,9 +16,12 @@ final class PowerModeTests: XCTestCase {
         _ = NSApplication.shared
         let controller = AppController()
         XCTAssertFalse(controller.maxSavings)
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString)
+        controller.session = Session(desktop: SampleDesktop(), file: file)
+        await controller.session.inspect()
         controller.maxSavings = true
+        XCTAssertTrue(controller.canStart)
         XCTAssertFalse(controller.displaySleep.busy)
-        XCTAssertFalse(controller.displaySleep.tested)
         // Render the actual SwiftUI view without scanning or sleeping runner displays.
         let view = MainView(model: controller)
             .background(Color(red: 0.065, green: 0.074, blue: 0.125))

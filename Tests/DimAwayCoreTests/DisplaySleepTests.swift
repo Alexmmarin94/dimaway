@@ -26,88 +26,105 @@ private final class FakePower: DisplayPower {
 }
 
 final class DisplaySleepTests: XCTestCase {
-    @MainActor func testTrialNeedsBothNotificationsBeforeExtendedUse() async {
+    @MainActor func testUnlimitedAvailableFirstAndAfterEveryWake() async {
         let power = FakePower()
         let mode = DisplaySleep(power: power)
-        mode.start(trial: false)
-        XCTAssertTrue(power.events.isEmpty)
-        mode.start(trial: true)
+        for _ in 0..<2 {
+            mode.start(length: .unlimited)
+            XCTAssertTrue(power.held)
+            mode.didSleep()
+            mode.expired()
+            XCTAssertEqual(mode.phase, .sleeping)
+            mode.didWake()
+            XCTAssertEqual(mode.outcome, .finished)
+            XCTAssertFalse(mode.wokeEarly)
+            XCTAssertFalse(power.held)
+        }
+        XCTAssertEqual(power.events, ["hold", "sleep", "release", "hold", "sleep", "release"])
+    }
+
+    @MainActor func testQuickTestIsTenSecondsFromConfirmedSleep() async {
+        let power = FakePower()
+        let mode = DisplaySleep(power: power)
+        mode.start(length: .quickTest)
+        XCTAssertEqual(mode.length.limit, .seconds(10))
         mode.didWake()
-        XCTAssertFalse(mode.tested)
+        XCTAssertEqual(mode.phase, .requesting)
         mode.didSleep()
-        XCTAssertEqual(mode.phase, .sleeping)
         mode.expired()
         XCTAssertEqual(mode.phase, .waking)
-        XCTAssertTrue(power.held)
-        XCTAssertFalse(mode.tested)
         mode.didWake()
-        XCTAssertTrue(mode.tested)
+        XCTAssertEqual(mode.outcome, .tested)
+        XCTAssertFalse(mode.wokeEarly)
         XCTAssertEqual(power.events, ["hold", "sleep", "wake", "release"])
-        mode.start(trial: false)
+    }
+
+    @MainActor func testEarlyWakeEndsSessionWithoutSendingScreensBackToSleep() async {
+        let power = FakePower()
+        let mode = DisplaySleep(power: power)
+        mode.start(length: .timed(seconds: 600))
         mode.didSleep()
-        mode.expired()
-        XCTAssertTrue(power.held)
         mode.didWake()
-        XCTAssertEqual(mode.outcome, .finished)
-        XCTAssertFalse(power.held)
-        XCTAssertFalse(mode.tested)
+        mode.expired()
+        XCTAssertTrue(mode.wokeEarly)
+        XCTAssertEqual(power.events, ["hold", "sleep", "release"])
+        mode.reset()
+        XCTAssertFalse(mode.wokeEarly)
     }
 
     @MainActor func testNoSleepIfSystemCannotStayAwake() async {
         let power = FakePower()
         let mode = DisplaySleep(power: power)
         power.allowHold = false
-        mode.start(trial: true)
+        mode.start(length: .quickTest)
         XCTAssertEqual(mode.outcome, .holdFailed)
         XCTAssertEqual(power.events, ["hold"])
         power.allowHold = true
         power.allowSleep = false
-        mode.start(trial: true)
+        mode.start(length: .quickTest)
         XCTAssertEqual(mode.outcome, .refused)
         XCTAssertFalse(power.held)
     }
 
-    @MainActor func testUnconfirmedSleepOrWakeNeverUnlocks() async {
+    @MainActor func testUnconfirmedSleepOrWakeReleasesAssertion() async {
         let power = FakePower()
         let mode = DisplaySleep(power: power)
-        mode.start(trial: true)
+        mode.start(length: .quickTest)
         mode.expired()
         XCTAssertEqual(mode.outcome, .unconfirmed)
         XCTAssertFalse(power.held)
-        mode.start(trial: true)
+        mode.start(length: .quickTest)
         mode.didSleep()
         mode.expired()
         mode.expired()
         mode.didWake()
         XCTAssertEqual(mode.outcome, .wakeUnconfirmed)
-        XCTAssertFalse(mode.tested)
         XCTAssertFalse(power.held)
     }
 
-    @MainActor func testCancelDisarmsTimerAndInvalidatesTest() async throws {
+    @MainActor func testCancelDisarmsTimer() async throws {
         let power = FakePower()
-        let mode = DisplaySleep(power: power, trialDuration: .milliseconds(20))
-        mode.start(trial: true)
+        let mode = DisplaySleep(power: power)
+        mode.start(length: .quickTest)
         mode.didSleep()
-        mode.start(trial: true)
+        mode.start(length: .quickTest)
         mode.cancel()
         mode.didWake()
         try await Task.sleep(for: .milliseconds(80))
         XCTAssertEqual(power.events, ["hold", "sleep", "wake", "release"])
         XCTAssertEqual(mode.outcome, .interrupted)
-        XCTAssertFalse(mode.tested)
     }
 
-    @MainActor func testTimedWakeIsRequestedOnlyInTrial() async throws {
+    @MainActor func testCustomTimerRequestsWakeAndReleasesHold() async throws {
         let power = FakePower()
-        let mode = DisplaySleep(power: power, trialDuration: .milliseconds(25))
-        mode.start(trial: true)
+        let mode = DisplaySleep(power: power)
+        mode.start(length: .timed(seconds: 1))
         mode.didSleep()
-        try await Task.sleep(for: .milliseconds(150))
+        try await Task.sleep(for: .milliseconds(1300))
         XCTAssertEqual(power.events, ["hold", "sleep", "wake"])
         mode.didWake()
-        XCTAssertEqual(mode.outcome, .tested)
-        mode.reset()
-        XCTAssertFalse(mode.tested)
+        XCTAssertEqual(mode.outcome, .finished)
+        XCTAssertFalse(mode.wokeEarly)
+        XCTAssertFalse(power.held)
     }
 }

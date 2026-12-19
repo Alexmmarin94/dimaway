@@ -7,7 +7,7 @@
 DimAway is a native macOS prototype for leaving background work running while your displays are dark. Everything runs locally.
 
 - **Remote access** is selected on launch. It keeps video active and checks each display separately. Press Space or double-click to return.
-- **Max savings** requests display sleep across all displays while holding an idle system sleep assertion. It bypasses monitor brightness controls. Use the 20-second test with the Mac within reach. Once macOS reports both sleep and wake, the next run lasts until wake. A key or mouse movement can wake displays. **Chrome Remote Desktop may lose access and macOS may lock.**
+- **Max savings** requests display sleep across all displays while holding an idle system sleep assertion. It bypasses monitor brightness controls. Stay near the Mac. A key, mouse movement or an app can wake displays early. DimAway reports an early wake during timed sessions and does not put them back to sleep. **Chrome Remote Desktop may lose access and macOS may lock.**
 
 **Status** — Hardware validation is pending. Start with someone at the Mac. A dark screen is not a security lock. In Remote access mode, apart from Space, keyboard events can still reach applications. DimAway intercepts clicks during blackout, which may affect mouse-driven agents. System security policies, manual sleep, a closed laptop lid or a remote client intercepting clicks can still interrupt access.
 
@@ -25,14 +25,20 @@ bash scripts/build.sh --open
 
 This creates a locally signed `.build/DimAway.app`. Copy it to Applications if desired. The prototype is not notarized. There are no additional package or service dependencies. The interface follows the system language (Spanish or English).
 
+## Start either mode
+
+**Test for 10 seconds** and **Darken displays** are both available as soon as screens are detected. No test is required. **Duration** controls only **Darken displays**. Choose **Until I return** (default), a preset or a custom time in hours, minutes and seconds. Each mode remembers its own choice. In Max savings the timer starts when macOS reports display sleep and requests wake at the end. System wake and remote access cannot be guaranteed.
+
 ## Test Remote access
 
 1. Check the detected displays. The initial scan reads brightness without changing it. Enable DDC/CI in your monitor's own menu if supported. Keep your KVM on this computer.
 2. Select **Test for 10 seconds** beside **Darken displays**. Both actions first cover all screens with opaque black panels. The timer starts once those panels are in place, before any potentially slow brightness requests. Let the timer restore the desktop, then check the results on each row. Hardware restoration can take a little longer. Confirm the original brightness in the monitor menu.
-3. Repeat and **press Space** or **double-click anywhere on either display** during the blackout. This enables **Darken displays** for the current setup. DimAway remembers a successful trial on relaunch when displays are uniquely identified and their settings match. The 10-second test remains available on the main screen.
+3. Repeat and **press Space** or **double-click anywhere on either display** during the blackout. Either gesture ends the session early.
 4. With the Mac nearby, select **Settings → Test → Remote test · 60 sec**. Connect via Chrome Remote Desktop **after** the screens darken. Press Space or double-click inside the remote session, even if it is black. Confirm that you can see and control the desktop before the minute expires. The timer restores the picture if input fails. DimAway cannot distinguish local and remote input. Do not rely on unattended access until you have tested a fresh connection.
 
 ## Choose a method for each display
+
+Open **Settings → Compare display methods** for an explanation of all four options. Changes save immediately. Only the affected display is checked again. You can click **Done**, switch methods or start a session while a check runs. A late reply cannot replace a newer selection.
 
 | Mode | Output | Hardware brightness |
 | --- | --- | --- |

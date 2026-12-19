@@ -16,11 +16,15 @@ struct DisplayInfo {
     }
 
     var headline: String {
-        if recovery || report.original != nil { return report.summary }
+        if report.checking || recovery || report.original != nil { return report.summary }
         return tr("Solo imagen · Brillo sin cambios", "Image only · Brightness unchanged")
     }
 
     var reason: String {
+        if report.checking {
+            return tr("DimAway está consultando el brillo en segundo plano.",
+                      "DimAway is checking brightness in the background.")
+        }
         if recovery {
             return tr("No se pudo confirmar la restauración de todos los ajustes.",
                       "DimAway could not confirm that all settings were restored.")
@@ -80,6 +84,10 @@ struct DisplayInfo {
     }
 
     var impact: String {
+        if report.checking {
+            return tr("Puedes cambiar de método, pulsar Listo o comenzar el descanso sin esperar.",
+                      "You can switch methods, click Done or start darkening without waiting.")
+        }
         if recovery {
             return tr("Pulsa Restaurar pantallas antes de iniciar otro descanso.",
                       "Choose Restore displays before starting another session.")
@@ -105,7 +113,7 @@ struct DisplayInfo {
     }
 
     var suggestion: String? {
-        guard !recovery, report.original == nil else { return nil }
+        guard !report.checking, !recovery, report.original == nil else { return nil }
         switch report.probe {
         case .sendFailed, .readFailed, .noReply, .timeout, .invalidReply:
             if mode == .hdmi {
@@ -162,6 +170,9 @@ struct DisplayInfoCard: View {
             Text(info.report.display.name).font(.headline)
             Text(info.report.summary).font(.system(size: 12, weight: .medium))
                 .foregroundStyle(info.warning ? Color.orange : Color(red: 0.71, green: 0.80, blue: 1))
+            Divider()
+            Text(info.mode.label).fontWeight(.semibold)
+            Text(info.mode.explanation).foregroundStyle(.secondary)
             Divider()
             Text(info.reason)
             Text(info.impact).foregroundStyle(.secondary)

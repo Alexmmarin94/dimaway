@@ -5,7 +5,7 @@ import DimAwayCore
 @testable import DimAway
 
 @MainActor
-private final class SampleDesktop: Desktop {
+final class SampleDesktop: Desktop {
     let displays = [
         Display(id: 1, name: "C27F390", key: "wide", portrait: false),
         Display(id: 2, name: "MSI MP273A", key: "tall", portrait: true)
@@ -43,6 +43,12 @@ final class RemoteAccessTests: XCTestCase {
         let controller = AppController()
         let session = Session(desktop: SampleDesktop(), file: file)
         controller.session = session
+        session.refresh(modes: ["wide": .hdmi])
+        XCTAssertTrue(session.reports[0].checking)
+        XCTAssertTrue(controller.canStart)
+        controller.maxSavings = true
+        XCTAssertTrue(controller.canStart)
+        controller.maxSavings = false
         await session.inspect()
         await session.start(modes: [:], length: .quickTest)
         XCTAssertTrue(session.isCovered)
@@ -60,7 +66,20 @@ final class RemoteAccessTests: XCTestCase {
         XCTAssertTrue(success.headline.contains("59% → 0% → 59%"))
         XCTAssertNil(success.suggestion)
         try render(MainView(model: controller), "RemoteAccess", width: 398)
+        try render(MethodGuide(), "Methods", width: 342)
         try render(DisplayInfoCard(info: failure, canConfigure: true, openSettings: {}), "MonitorHelp", width: 306)
+    }
+
+    func testDurationsAreExactAndInvalidTimesCannotBeApplied() {
+        XCTAssertEqual(SessionTime(seconds: 0).length, .unlimited)
+        XCTAssertEqual(SessionTime(hours: "1", minutes: "02", seconds: "03")?.length.limit, .seconds(3723))
+        XCTAssertEqual(SessionTime(seconds: 3723).title, "1 h 2 min 3 s")
+        XCTAssertEqual(SessionTime(hours: "", minutes: "", seconds: "5")?.seconds, 5)
+        XCTAssertNil(SessionTime(hours: "0", minutes: "0", seconds: "0"))
+        XCTAssertNil(SessionTime(hours: "1", minutes: "60", seconds: "0"))
+        XCTAssertNil(SessionTime(hours: "-1", minutes: "30", seconds: "0"))
+        XCTAssertNil(SessionTime(hours: "0", minutes: "1", seconds: "5x"))
+        XCTAssertNil(SessionTime(hours: "10000", minutes: "0", seconds: "0"))
     }
 
     @MainActor private func render<V: View>(_ view: V, _ name: String, width: Int) throws {
