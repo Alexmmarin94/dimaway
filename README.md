@@ -23,7 +23,9 @@ Requires macOS 14 or newer. Quit DimAway before updating. Choose **one** file fr
 - **DimAway.dmg** opens the Finder window where you drag DimAway onto Applications. Leave that window open during first launch to keep the visual guide and **Privacy** shortcut handy.
 - **DimAway.zip** contains the same app without a disk image. Double-click the ZIP if needed, then drag the extracted DimAway app into Applications. GitHub’s separate source archive contains code only.
 
-Open DimAway **from Applications**. If Apple says it cannot verify DimAway, click **Done** and double-click **Privacy** in the DMG. This shortcut opens **System Settings → Privacy & Security**. It cannot grant permissions. If you trust the copy you downloaded, find DimAway under **Security** and choose **Open Anyway**. If the shortcut is unavailable, use that same panel manually. Stop if macOS reports damage or malware.
+Open DimAway **from Applications**. If Apple says it cannot verify DimAway, click **Done** and double-click **Privacy** in the DMG. If macOS asks whether the “Privacy” Internet Locator can open **System Settings**, click **Open**. This only opens Settings. If you trust the copy you downloaded, find DimAway in **Privacy & Security → Security** and choose **Open Anyway**. If the shortcut is unavailable, open **System Settings → Privacy & Security** manually. Stop if macOS reports damage or malware.
+
+If an older installer is still mounted and the instructions are missing, eject the old DimAway volumes in Finder and reopen the new DMG. From 0.1.11 onward the Finder window includes the release number.
 
 Both downloads are subject to the same macOS first-launch checks on the app. A local signature cannot identify the developer to Apple. Check the release notes for the signing status and consult [Apple’s first-launch guidance](https://support.apple.com/102445) or the [distribution guide](docs/APPLE.md).
 

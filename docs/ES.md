@@ -16,8 +16,11 @@ Acepta **Reemplazar** si Finder lo pide y abre DimAway desde **Aplicaciones**. E
 ### Si solo ves «Mover a la papelera» y «Listo»
 
 1. Si Apple indica que no ha podido verificar DimAway, pulsa **Listo** (*Done*). Si el aviso habla de daños o software malicioso, detente.
-2. Vuelve a la ventana del DMG y haz doble clic en **Privacy** (puede verse como **Privacy.inetloc**). Es un enlace al panel de macOS. No se instala y no concede permisos. Si el enlace no funciona o elegiste el ZIP, abre **Ajustes del Sistema → Privacidad y seguridad**.
-3. En **Seguridad**, busca el aviso de **DimAway**. Solo si confías en la descarga, pulsa **Abrir igualmente** (*Open Anyway*) y confirma en macOS. El botón suele estar disponible durante una hora tras el intento de apertura. Si ha pasado más tiempo, intenta abrir DimAway desde Aplicaciones de nuevo.
+2. Vuelve a la ventana del DMG y haz doble clic en **Privacy** (puede verse como **Privacy.inetloc**). Si macOS pregunta si el enlace «Privacy» puede abrir **Ajustes del Sistema** (*System Settings*), pulsa **Abrir** (*Open*). Este paso solo abre los ajustes.
+3. Entra en **Privacidad y seguridad** (*Privacy & Security*) si el enlace no te ha llevado allí o si elegiste el ZIP.
+4. En **Seguridad**, busca el aviso de **DimAway**. Solo si confías en la descarga, pulsa **Abrir igualmente** (*Open Anyway*) y confirma en macOS. El botón suele estar disponible durante una hora tras el intento de apertura. Si ha pasado más tiempo, intenta abrir DimAway desde Aplicaciones de nuevo.
+
+**Si falta el texto del instalador**, expulsa las imágenes de DimAway que estén montadas en la barra lateral de Finder. Vuelve a abrir el DMG nuevo. Desde la 0.1.11, su ventana incluye el número de versión para distinguirlo de los anteriores.
 
 Cuando la app se abra, puedes expulsar el DMG. [Guía de Apple](https://support.apple.com/es-es/guide/mac-help/mh40616/mac) · [Firma de DimAway](APPLE.md).
 
