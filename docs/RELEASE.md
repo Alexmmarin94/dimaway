@@ -1,21 +1,16 @@
-## DimAway 0.1.7 · Salida de emergencia en Modo agente
+## DimAway 0.1.8 · Instalación en Mac
 
-**Pulsa y suelta Esc 5 veces en 3 segundos** para recuperar las pantallas aunque pierdas la conexión remota. Usa el teclado del Mac con el conmutador KVM en ese equipo. El aviso aparece antes y durante la sesión. También puedes usar **Control + Mayúsculas + Espacio** o **Restaurar pantallas**.
+Si la 0.1.7 se bloqueaba antes de mostrar la carpeta Aplicaciones, descarga **uno** de estos archivos. La 0.1.8 recupera el formato de imagen de disco de la 0.1.6 y conserva las funciones de la 0.1.7, incluida la salida del Modo agente con cinco pulsaciones de Esc en tres segundos.
 
-- DimAway reserva Esc mientras está activo el Modo agente. Mantenerlo pulsado cuenta una sola vez. Espacio y doble clic siguen disponibles para las aplicaciones.
-- En **Acceso remoto**, Espacio o doble clic siguen restaurando las pantallas. Con tres o más monitores puedes desplazar la lista en ambos modos y en Ajustes sin que la ventana siga creciendo.
-- Prueba **Modo agente → Probar 10 segundos** junto al Mac. Comprueba que la quinta pulsación restaura las pantallas antes del final. El resultado en el cliente remoto depende del equipo. DimAway no bloquea la sesión.
+- [DimAway.dmg](https://github.com/Alexmmarin94/dimaway/releases/download/v0.1.8/DimAway.dmg) abre la ventana para arrastrar DimAway a Aplicaciones.
+- [DimAway.zip](https://github.com/Alexmmarin94/dimaway/releases/download/v0.1.8/DimAway.zip) contiene la misma app sin imagen de disco. Descomprímelo si hace falta y arrastra DimAway a Aplicaciones desde Finder.
 
-Para Mac con chip de Apple y macOS 14 o posterior. Sal de la versión anterior, abre **DimAway.dmg** y arrastra **DimAway** a **Aplicaciones**. Acepta **Reemplazar** si lo solicita Finder.
-
-[Guía del Modo agente con capturas](https://github.com/Alexmmarin94/dimaway/blob/v0.1.7/docs/AGENT.md) · [Instalación y firma](https://github.com/Alexmmarin94/dimaway/blob/v0.1.7/docs/APPLE.md)
+Sal de la versión anterior antes de reemplazarla. Abre la nueva desde **Aplicaciones**. macOS puede pedir autorización en la primera apertura de la app con cualquiera de los formatos. [Guía de instalación](https://github.com/Alexmmarin94/dimaway/blob/v0.1.8/docs/ES.md).
 
 ## English
 
-**Tap Esc 5 times in 3 seconds** on the Mac’s keyboard to exit Agent mode if the remote connection drops. The shortcut appears before and during the session. **Control + Shift + Space** and **Restore displays** also work. Agent mode reserves plain Esc. Holding it counts once. Space and double-click still work in apps.
+Version 0.1.8 restores the 0.1.6 disk image packaging after reports of macOS blocking the 0.1.7 DMG before Finder showed the icons. All 0.1.7 features are included.
 
-Remote access still restores displays with Space or a double-click. Scroll inside the display list when three or more displays are connected. Try the ten-second test near the Mac first. Remote visibility varies by client and hardware. DimAway does not lock the Mac.
-
-Quit DimAway, open **DimAway.dmg** and replace your copy in **Applications**. Requires Apple Silicon and macOS 14 or newer.
+Quit the previous version and download one file. Open **DimAway.dmg** for the drag-and-drop window or extract **DimAway.zip** for the same app without a disk image. Drag DimAway to Applications and open it there. Both formats are subject to macOS first-launch checks. Requires Apple Silicon and macOS 14 or newer.
 
 ## Firma · Signing

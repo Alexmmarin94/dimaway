@@ -54,4 +54,4 @@ Durante el Modo agente, DimAway registra Esc sin modificadores y Control + Mayú
 
 ## Distribución
 
-[Guía de firma y notarización](APPLE.md). GitHub Actions comprueba la firma del DMG, monta la imagen y abre una copia de la app fuera del volumen. Esta prueba no reproduce la cuarentena de una descarga desde un navegador. Las versiones con Developer ID también requieren validar los comprobantes de Apple y pasar la evaluación de Gatekeeper.
+[Guía de firma y notarización](APPLE.md). La versión 0.1.7 añadió una firma local al propio DMG y se observó un bloqueo antes de que Finder mostrara los iconos. Desde la 0.1.8, GitHub Actions comprueba que las versiones de firma local tengan el DMG sin firma externa. Verifica la imagen, monta el volumen, comprueba los iconos y descomprime un ZIP independiente. Valida la firma de la app en ambos formatos, compara sus archivos y ejecuta las dos copias fuera del volumen. Esta prueba no reproduce la cuarentena de una descarga desde un navegador. Las versiones con Developer ID también requieren validar los comprobantes de Apple y pasar la evaluación de Gatekeeper.

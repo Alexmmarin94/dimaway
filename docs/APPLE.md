@@ -2,9 +2,9 @@
 
 ## Si solo quieres instalar la aplicación
 
-Descarga **DimAway.dmg** desde [las versiones publicadas](https://github.com/Alexmmarin94/dimaway/releases). Arrastra DimAway a **Aplicaciones** y ábrela desde allí. No necesitas una cuenta de desarrollador para usarla. Las notas de cada descarga indican qué firma tiene.
+Elige **DimAway.dmg** o **DimAway.zip** en [las versiones publicadas](https://github.com/Alexmmarin94/dimaway/releases). Si macOS bloquea la imagen de disco antes de mostrar los iconos, el ZIP permite extraer la misma app directamente en Finder. Arrastra DimAway a **Aplicaciones** y ábrela desde allí. No necesitas una cuenta de desarrollador para usarla. Las notas de cada descarga indican qué firma tiene.
 
-- **Firma local**. Permite comprobar la integridad del archivo, pero Apple no ha verificado la identidad del desarrollador. macOS puede bloquear la apertura. Si confías en el origen, sigue las [instrucciones de Apple para abrirla](https://support.apple.com/es-es/102445). Si el sistema indica que el archivo contiene software malicioso o está dañado, detente.
+- **Firma local**. Desde la versión 0.1.8 se firma localmente la aplicación y se deja el DMG sin firma externa, como en la 0.1.6. La firma de la app permite comprobar su integridad, pero Apple no ha verificado la identidad del desarrollador. macOS puede bloquear la apertura. Si confías en el origen, sigue las [instrucciones de Apple para abrirla](https://support.apple.com/es-es/102445). Si el sistema indica que el archivo contiene software malicioso o está dañado, detente.
 - **Notarizada por Apple**. La app y el DMG llevan la firma de un desarrollador identificado y el comprobante de la revisión automática de Apple. En condiciones normales se pueden abrir directamente desde Finder. macOS puede pedir confirmación por tratarse de una descarga de internet.
 
 Gatekeeper decide qué aviso mostrar. DimAway no puede cambiar sus botones ni concederse permiso para arrancar. Una nueva publicación notarizada no cambia el archivo que ya tienes instalado.

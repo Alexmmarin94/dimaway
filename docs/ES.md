@@ -4,9 +4,14 @@ DimAway permite comparar métodos de oscurecimiento en cada pantalla. No necesit
 
 ## Instalación en Mac con chip de Apple y macOS 14 o posterior
 
-Si vas a actualizar, sal de DimAway y acepta reemplazar la versión anterior al copiar la nueva. Abre **DimAway.dmg**, arrastra **DimAway** a **Aplicaciones** y abre la app desde ahí.
+Si actualizas, sal de DimAway. En [Descargas de GitHub](https://github.com/Alexmmarin94/dimaway/releases) elige **un solo archivo**.
 
-Consulta la firma de la versión en [Descargas de GitHub](https://github.com/Alexmmarin94/dimaway/releases). Si indica **Firma local**, Apple aún no ha notarizado esa descarga. macOS puede impedir la primera apertura. Si confías en el origen de la descarga, cierra el aviso con **Listo** y busca **Abrir igualmente** en **Ajustes del Sistema → Privacidad y seguridad** tras intentar abrirla. macOS controla ese aviso. Consulta la [guía de Apple](https://support.apple.com/es-es/102445). [Cómo se firma DimAway para distribuirla](APPLE.md).
+- **DimAway.dmg** abre una ventana con DimAway y la carpeta Aplicaciones. Arrastra la app a la carpeta. Si el Mac bloqueó el DMG de la 0.1.7 antes de mostrar la ventana, descarga la 0.1.8 o posterior.
+- **DimAway.zip** contiene la misma aplicación sin el instalador. Si no se descomprime solo, haz doble clic en el ZIP. En Finder arrastra la app extraída a **Aplicaciones**. El archivo «Source code» de GitHub solo contiene el código fuente.
+
+Acepta **Reemplazar** si Finder lo pide y abre DimAway desde **Aplicaciones**. El ZIP evita tener que abrir una imagen de disco. macOS comprueba la app igualmente en los dos casos.
+
+Si las notas indican **Firma local**, macOS puede avisar de que Apple no ha podido verificar la aplicación. Si confías en la descarga, cierra ese aviso con **Listo** y busca **Abrir igualmente** en **Ajustes del Sistema → Privacidad y seguridad** tras intentar abrirla. Si el aviso indica daños o software malicioso, detente. [Guía de Apple](https://support.apple.com/es-es/102445) · [Firma de DimAway](APPLE.md).
 
 ## Elige el modo en la ventana principal
 

@@ -18,7 +18,12 @@ DimAway is a native macOS app for leaving background work running while your dis
 
 ## Install on Apple Silicon
 
-Open **DimAway.dmg** from [Releases](https://github.com/Alexmmarin94/dimaway/releases), drag DimAway into Applications and open it there. Requires macOS 14 or newer. Check the release notes for the signing status of the app and disk image. Local signing checks integrity only. macOS may block a build without Apple notarization on first launch. See [Apple’s guidance](https://support.apple.com/102445) and the [distribution guide](docs/APPLE.md).
+Requires macOS 14 or newer. Quit DimAway before updating. Choose **one** file from [Releases](https://github.com/Alexmmarin94/dimaway/releases).
+
+- **DimAway.dmg** opens the Finder window where you drag DimAway onto Applications. If macOS blocked the 0.1.7 disk image, use 0.1.8 or later.
+- **DimAway.zip** contains the same app without a disk image. Double-click the ZIP if needed, then drag the extracted DimAway app into Applications. GitHub’s separate source archive contains code only.
+
+Open DimAway from Applications. Both downloads are subject to the same macOS first-launch checks on the app. A local signature cannot identify the developer to Apple. Check the release notes for the signing status and consult [Apple’s first-launch guidance](https://support.apple.com/102445) or the [distribution guide](docs/APPLE.md).
 
 ## Build from source for development
 
