@@ -43,7 +43,6 @@ jobs:
         with:
           name: Installer-preview
           path: |
-            .build/Installer.png
             .build/Finder.png
             .build/MaxSavings.png
             .build/RemoteAccess.png

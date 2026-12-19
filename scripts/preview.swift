@@ -4,11 +4,11 @@ import AppKit
 let build = URL(fileURLWithPath: ".build", isDirectory: true)
 let shortcut = "Privacy.inetloc"
 let panel = "x-apple.systempreferences:com.apple.settings.PrivacySecurity.extension"
-let window = NSSize(width: 600, height: 562)
+let window = NSSize(width: 600, height: 584)
 let icons = [
-    ("DimAway.app", "DimAway", 150, 150),
-    ("Applications", "Applications", 450, 150),
-    (shortcut, "Privacy", 489, 404)
+    ("DimAway.app", 150, 150),
+    ("Applications", 450, 150),
+    (shortcut, 489, 404)
 ]
 
 func color(_ hex: Int) -> NSColor {
@@ -65,8 +65,10 @@ func drawInstaller(_ sky: NSImage) {
     night.setFill()
     NSRect(origin: .zero, size: window).fill()
     sky.draw(in: rect(0, 0, 600, 360))
+    night.setFill()
+    rect(0, 325, 600, 35).fill()
     NSGradient(starting: night, ending: night.withAlphaComponent(0))!
-        .draw(in: rect(0, 283, 600, 77), angle: 90)
+        .draw(in: rect(0, 281, 600, 44), angle: 90)
     guide("Open DimAway from Applications", [
         "If Apple can’t verify the app, click “Done”.",
         "Double-click Privacy. If prompted, click “Open”.",
@@ -114,12 +116,12 @@ func prepare() throws {
     precondition(NSWorkspace.shared.setIcon(icon, forFile: link.path, options: []))
     let layout: [String: Any] = [
         "width": Int(window.width), "height": Int(window.height), "link": shortcut,
-        "positions": Dictionary(uniqueKeysWithValues: icons.map { ($0.0, [$0.2, $0.3]) })
+        "positions": Dictionary(uniqueKeysWithValues: icons.map { ($0.0, [$0.1, $0.2]) })
     ]
     try JSONSerialization.data(withJSONObject: layout).write(to: build.appendingPathComponent("layout.json"))
 }
 
-func preview(_ mount: URL) throws {
+func verifyArtwork(_ mount: URL) throws {
     let artwork = NSImage(contentsOf: mount.appendingPathComponent(".background.tif"))!
     precondition(artwork.size == window)
     // Validate the actual two image representations, not just a composite.
@@ -147,21 +149,10 @@ func preview(_ mount: URL) throws {
     let data = try Data(contentsOf: link)
     let values = try PropertyListSerialization.propertyList(from: data, format: nil) as? [String: String]
     precondition(values == ["URL": panel])
-    let output = bitmap(size: window, scale: 2) {
-        artwork.draw(in: NSRect(origin: .zero, size: window))
-        for (file, label, left, top) in icons {
-            let item = mount.appendingPathComponent(file)
-            let icon = NSWorkspace.shared.icon(forFile: item.path)
-            icon.draw(in: rect(CGFloat(left - 50), CGFloat(top - 50), 100, 100))
-            line(label, x: CGFloat(left), top: CGFloat(top + 57), size: 14, weight: .medium,
-                 ink: 0x101329, width: 150, center: true)
-        }
-    }
-    try output.representation(using: .png, properties: [:])!.write(to: build.appendingPathComponent("Installer.png"))
 }
 
 if CommandLine.arguments[1] == "--prepare" {
     try prepare()
 } else {
-    try preview(URL(fileURLWithPath: CommandLine.arguments[1]))
+    try verifyArtwork(URL(fileURLWithPath: CommandLine.arguments[1]))
 }
